@@ -14,6 +14,12 @@ $back_label = isset($back_label) ? $back_label : '← Dashboard';
 ?><!DOCTYPE html>
 <html lang="en">
 <head>
+    <script>
+        // Prevent theme flashing on load
+        if (localStorage.getItem('theme') === 'dark') {
+            document.documentElement.setAttribute('data-theme', 'dark');
+        }
+    </script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title><?= htmlspecialchars($page_title) ?> — ESSEN Speciality Films</title>
@@ -30,6 +36,11 @@ $back_label = isset($back_label) ? $back_label : '← Dashboard';
 </head>
 <body>
 
+<!-- Theme Toggle Button -->
+<button class="theme-toggle" id="theme-toggle" aria-label="Toggle dark mode" title="Toggle dark mode">
+    <span class="icon-moon">🌙</span>
+    <span class="icon-sun" style="display:none;">☀️</span>
+</button>
 <!-- ═══════════════════ NAVBAR ═══════════════════════════ -->
 <nav class="app-navbar">
     <a class="navbar-brand" href="index.php">

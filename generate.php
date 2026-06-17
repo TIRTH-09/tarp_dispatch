@@ -222,9 +222,9 @@ require_once 'includes/header.php';
           <p>No packets in the queue yet.<br>Add some using the form on the left.</p>
         </div>
         <?php else: ?>
-        <ul class="queue-list">
+        <ul class="queue-list" id="queue-list">
           <?php foreach ($queue_packets as $idx => $pkt): ?>
-          <li class="queue-item <?= in_array($pkt['qr_id'], $added_qr_ids, true) ? 'newly-added' : '' ?>">
+          <li class="queue-item <?= in_array($pkt['qr_id'], $added_qr_ids, true) ? 'newly-added' : '' ?>" id="qi-<?= $pkt['id'] ?>">
             <div class="queue-item-index"><?= $idx + 1 ?></div>
             <div class="status-dot" title="In Warehouse"></div>
             <div class="queue-item-specs">
@@ -238,6 +238,8 @@ require_once 'includes/header.php';
             <div class="queue-item-time">
               <?= date('d M, H:i', strtotime($pkt['created_at'])) ?>
             </div>
+            <button type="button" class="queue-item-remove" title="Remove from queue"
+                    onclick="removePacket(<?= $pkt['id'] ?>)">&times;</button>
           </li>
           <?php endforeach; ?>
         </ul>
@@ -334,7 +336,49 @@ require_once 'includes/header.php';
   var firstNew = document.querySelector('.queue-item.newly-added');
   if (firstNew) firstNew.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 
-  /* Print button is now a real link to print_queue.php — no JS handler needed */
+  /* ── Remove packet from queue via AJAX ── */
+  window.removePacket = function(packetId) {
+    if (!confirm('Remove this packet from the queue?')) return;
+
+    var formData = new FormData();
+    formData.append('packet_id', packetId);
+
+    fetch('api/remove_packet.php', { method: 'POST', body: formData })
+      .then(function(r) { return r.json(); })
+      .then(function(data) {
+        if (data.success) {
+          // Remove the DOM element with animation
+          var el = document.getElementById('qi-' + packetId);
+          if (el) {
+            el.style.transition = 'opacity 0.3s ease, transform 0.3s ease';
+            el.style.opacity = '0';
+            el.style.transform = 'translateX(30px)';
+            setTimeout(function() {
+              el.remove();
+              // Update counters
+              FILLED--;
+              FREE++;
+              updateCapacity();
+              // Update badge
+              var badge = document.querySelector('.queue-count-badge');
+              if (badge) badge.textContent = FILLED + '/' + CAPACITY;
+              // Re-index remaining items
+              var items = document.querySelectorAll('.queue-item-index');
+              items.forEach(function(item, i) { item.textContent = i + 1; });
+              // Show empty state if needed
+              var list = document.getElementById('queue-list');
+              if (list && list.children.length === 0) {
+                location.reload();
+              }
+            }, 300);
+          }
+        } else {
+          alert(data.message || 'Failed to remove packet.');
+        }
+      })
+      .catch(function() { alert('Network error.'); });
+  };
+
 })();
 </script>
 </body>

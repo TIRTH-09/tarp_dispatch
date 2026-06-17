@@ -578,6 +578,33 @@ a { color: inherit; text-decoration: none; }
   animation: highlight-in 2s ease-out forwards;
 }
 
+/* ── 15b. Queue Remove Button ──────────────────────────── */
+.queue-item-remove {
+  flex-shrink: 0;
+  width: 26px;
+  height: 26px;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--gray-400);
+  font-size: 1rem;
+  line-height: 1;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.15s ease;
+  margin-left: auto;
+}
+.queue-item-remove:hover {
+  background: #fee2e2;
+  color: var(--danger);
+  transform: scale(1.15);
+}
+.queue-item-remove:active {
+  transform: scale(0.95);
+}
+
 @keyframes pulse-dot {
   0%, 100% { box-shadow: 0 0 0 0 rgba(34,197,94,0.5); }
   50%       { box-shadow: 0 0 0 4px rgba(34,197,94,0); }
@@ -587,4 +614,121 @@ a { color: inherit; text-decoration: none; }
 @media print {
   body > *:not(#print-area) { display: none !important; }
   #print-area { display: block !important; }
+  .theme-toggle { display: none !important; }
 }
+
+/* ══════════════════════════════════════════════════════════════
+   17. DARK MODE  —  [data-theme="dark"] on <html>
+   Tokens flip; components inherit via var() automatically.
+══════════════════════════════════════════════════════════════ */
+[data-theme="dark"] {
+  --primary:          #6366f1;
+  --primary-dark:     #4f46e5;
+  --primary-light:    #818cf8;
+  --primary-faint:    #1e1b4b;
+  --brand-dark:       #c7d2fe;
+  --surface:          #0d0d16;
+  --gray-50:          #111120;
+  --gray-100:         #16162a;
+  --gray-200:         #22223a;
+  --gray-300:         #2e2e48;
+  --gray-400:         #7c7c9a;
+  --gray-500:         #9898b4;
+  --gray-700:         #c8c8e0;
+  --gray-900:         #e8e8f8;
+  --success:          #22c55e;
+  --warning:          #f59e0b;
+  --danger:           #ef4444;
+  --card-shadow:      0 1px 3px rgba(0,0,0,0.5), 0 4px 16px rgba(0,0,0,0.3);
+  --card-shadow-hover:0 4px 12px rgba(0,0,0,0.6), 0 8px 24px rgba(79,70,229,0.2);
+}
+
+[data-theme="dark"] body          { background-color: var(--surface); color: var(--gray-900); }
+
+/* Navbar */
+[data-theme="dark"] .app-navbar  { background-color: #150f35; border-bottom-color: rgba(255,255,255,0.06); }
+
+/* Cards */
+[data-theme="dark"] .form-card,
+[data-theme="dark"] .queue-card   { background: var(--gray-100); }
+[data-theme="dark"] .dashboard-card { background: var(--gray-100); border-color: var(--gray-200); color: var(--gray-700); }
+[data-theme="dark"] .dashboard-card:hover { background: var(--gray-200); color: var(--primary-light); border-color: var(--primary-faint); }
+[data-theme="dark"] .dashboard-card .card-subtitle { color: var(--gray-400); }
+
+/* Form card header stays indigo */
+[data-theme="dark"] .form-card-header { background: linear-gradient(135deg, #312e81, #4f46e5); }
+
+/* Inputs */
+[data-theme="dark"] .input-custom {
+  background: var(--gray-200);
+  border-color: var(--gray-300);
+  color: var(--gray-900);
+}
+[data-theme="dark"] .input-custom:focus {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px rgba(99,102,241,0.2);
+}
+[data-theme="dark"] .input-custom::placeholder { color: var(--gray-400); }
+
+/* Select inside form */
+[data-theme="dark"] select.input-custom option { background: #16162a; }
+
+/* Queue */
+[data-theme="dark"] .queue-card-header { background: var(--gray-100); border-bottom-color: var(--gray-200); }
+[data-theme="dark"] .queue-item        { border-bottom-color: var(--gray-200); }
+[data-theme="dark"] .queue-item:hover  { background: var(--gray-200); }
+[data-theme="dark"] .spec-pill         { background: var(--gray-300); color: var(--primary-light); }
+[data-theme="dark"] .queue-count-badge { background: var(--primary-faint); border-color: var(--primary-dark); color: var(--primary-light); }
+[data-theme="dark"] .queue-empty       { color: var(--gray-400); }
+[data-theme="dark"] .queue-item-qr     { color: var(--primary-light); }
+[data-theme="dark"] .queue-item-remove:hover { background: #7f1d1d; color: #fca5a5; }
+
+/* Flash alerts */
+[data-theme="dark"] .flash-success { background: linear-gradient(135deg,#14532d,#166534); border-color:#166534; color:#bbf7d0; }
+[data-theme="dark"] .flash-error   { background: linear-gradient(135deg,#7f1d1d,#991b1b); border-color:#991b1b; color:#fecaca; }
+
+/* Misc */
+[data-theme="dark"] .page-header h1   { color: var(--gray-900); }
+[data-theme="dark"] .page-header p    { color: var(--gray-500); }
+[data-theme="dark"] .form-divider     { border-top-color: var(--gray-200); }
+[data-theme="dark"] .capacity-bar     { background: var(--gray-300); }
+[data-theme="dark"] .slots-ok         { background: #14532d; color: #bbf7d0; border-color:#166534; }
+[data-theme="dark"] .slots-warn       { background: #713f12; color: #fef9c3; border-color:#854d0e; }
+[data-theme="dark"] .slots-full       { background: #7f1d1d; color: #fee2e2; border-color:#991b1b; }
+
+/* Bootstrap overrides for dark */
+[data-theme="dark"] .modal-content    { background: var(--gray-100); color: var(--gray-900); border-color: var(--gray-200); }
+[data-theme="dark"] .modal-header     { border-bottom-color: var(--gray-200); }
+[data-theme="dark"] .modal-footer     { border-top-color: var(--gray-200); }
+[data-theme="dark"] .table           { color: var(--gray-900); --bs-table-bg: transparent; }
+[data-theme="dark"] .table-striped > tbody > tr:nth-of-type(odd) { background: var(--gray-100); }
+[data-theme="dark"] .table thead th  { border-bottom-color: var(--gray-300); color: var(--gray-500); }
+[data-theme="dark"] .table td, [data-theme="dark"] .table th { border-color: var(--gray-200); }
+[data-theme="dark"] .badge.bg-light   { background: var(--gray-200) !important; color: var(--gray-700) !important; }
+
+/* ── 18. Theme Toggle Button (fixed, all pages) ────────── */
+.theme-toggle {
+  position: fixed;
+  bottom: 1.5rem;
+  right: 1.5rem;
+  z-index: 9999;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  border: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.1rem;
+  line-height: 1;
+  transition: transform 0.2s ease, box-shadow 0.2s ease, background 0.25s ease;
+  box-shadow: 0 3px 12px rgba(0,0,0,0.25);
+  background: #1e1b4b;
+  color: #fff;
+  outline: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.theme-toggle:hover  { transform: scale(1.12); box-shadow: 0 5px 18px rgba(0,0,0,0.35); }
+.theme-toggle:active { transform: scale(0.96); }
+[data-theme="dark"] .theme-toggle { background: #fbbf24; color: #1c1507; }

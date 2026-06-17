@@ -18,6 +18,35 @@
         }, 500);
       }, 5000);
     });
+
+    /* ── Theme Toggle Logic ── */
+    var themeToggle = document.getElementById('theme-toggle');
+    if (themeToggle) {
+      var iconMoon = themeToggle.querySelector('.icon-moon');
+      var iconSun = themeToggle.querySelector('.icon-sun');
+
+      // Set initial icon state based on current theme
+      var currentTheme = document.documentElement.getAttribute('data-theme');
+      if (currentTheme === 'dark') {
+        iconMoon.style.display = 'none';
+        iconSun.style.display = 'inline';
+      }
+
+      themeToggle.addEventListener('click', function () {
+        var isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+        if (isDark) {
+          document.documentElement.removeAttribute('data-theme');
+          localStorage.setItem('theme', 'light');
+          iconMoon.style.display = 'inline';
+          iconSun.style.display = 'none';
+        } else {
+          document.documentElement.setAttribute('data-theme', 'dark');
+          localStorage.setItem('theme', 'dark');
+          iconMoon.style.display = 'none';
+          iconSun.style.display = 'inline';
+        }
+      });
+    }
   });
 
   /* ── Print button placeholder handler ── */
