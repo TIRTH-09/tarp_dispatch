@@ -1,90 +1,79 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>ESSEN Speciality Films - Dashboard</title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
-    
-    <style>
-        /* Custom styling matching your uploaded design */
-        body { 
-            background-color: #6b46c1; /* The purple background */ 
-        }
-        
-        .navbar { 
-            border-bottom: 1px solid white; 
-        }
+<?php
+$page_title = 'Dashboard';
+// No back link on the dashboard
+require_once 'includes/header.php';
+?>
 
-        .dashboard-card {
-            background-color: #d1d5db; /* Light gray background */
-            color: #dc3545; /* Red text */
-            font-weight: 500;
-            text-transform: uppercase;
-            letter-spacing: 0.5px;
-            height: 140px;
-            text-decoration: none;
-            transition: transform 0.2s, box-shadow 0.2s;
-            border: none;
-        }
+<style>
+  /* Dashboard-specific: indigo body background */
+  body { background-color: var(--primary); }
+  .dashboard-wrap {
+    min-height: calc(100vh - 57px);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 2rem 1rem 3rem;
+  }
+  .dashboard-heading {
+    color: rgba(255,255,255,0.9);
+    font-size: 0.8rem;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    text-align: center;
+    margin-bottom: 1.75rem;
+    opacity: 0.75;
+  }
+</style>
 
-        /* Add a slight hover effect so users know it is clickable */
-        .dashboard-card:hover {
-            transform: translateY(-5px);
-            box-shadow: 0 10px 20px rgba(0,0,0,0.2) !important;
-            color: #c82333;
-        }
-    </style>
-</head>
-<body>
+<div class="dashboard-wrap">
+  <p class="dashboard-heading">Select a module to get started</p>
 
-<nav class="navbar navbar-dark" style="background-color: #6b46c1;">
-    <div class="container-fluid px-4">
-        <a class="navbar-brand d-flex align-items-center fw-bold" href="index.php">
-            <div style="width: 35px; height: 35px; background-color: #d1d5db; border-radius: 50%; margin-right: 15px;"></div>
-            ESSEN SPECIALITY FILMS
+  <div class="container" style="max-width: 700px;">
+    <div class="row g-3">
+
+      <!-- QR Generate -->
+      <div class="col-6 col-md-3">
+        <a href="generate.php" class="dashboard-card">
+          <span class="card-icon">⬛</span>
+          <div class="card-title">QR Generate</div>
+          <div class="card-subtitle">Create packet labels</div>
         </a>
-    </div>
-</nav>
+      </div>
 
-<div class="container mt-5">
-    <div class="row g-4">
-        
-        <div class="col-md-4 col-sm-6">
-            <a href="generate.php" class="card dashboard-card shadow text-center d-flex align-items-center justify-content-center">
-                <div class="card-body d-flex align-items-center justify-content-center w-100">
-                    <h5 class="mb-0">QR Generate</h5>
-                </div>
-            </a>
-        </div>
+      <!-- Dispatch Order -->
+      <div class="col-6 col-md-3">
+        <a href="dispatch_order.php" class="dashboard-card">
+          <span class="card-icon">📋</span>
+          <div class="card-title">Dispatch Order</div>
+          <div class="card-subtitle">Create customer orders</div>
+        </a>
+      </div>
 
-        <div class="col-md-4 col-sm-6">
-            <a href="dispatch_order.php" class="card dashboard-card shadow text-center d-flex align-items-center justify-content-center">
-                <div class="card-body d-flex align-items-center justify-content-center w-100">
-                    <h5 class="mb-0">Dispatch Order</h5>
-                </div>
-            </a>
-        </div>
+      <!-- Dispatch History -->
+      <div class="col-6 col-md-3">
+        <a href="history.php" class="dashboard-card">
+          <span class="card-icon">🗂</span>
+          <div class="card-title">History</div>
+          <div class="card-subtitle">View past dispatches</div>
+        </a>
+      </div>
 
-        <div class="col-md-4 col-sm-6">
-            <a href="history.php" class="card dashboard-card shadow text-center d-flex align-items-center justify-content-center">
-                <div class="card-body d-flex align-items-center justify-content-center w-100">
-                    <h5 class="mb-0">Dispatch History</h5>
-                </div>
-            </a>
-        </div>
-
-        <div class="col-md-4 col-sm-6">
-            <a href="reports.php" class="card dashboard-card shadow text-center d-flex align-items-center justify-content-center">
-                <div class="card-body d-flex align-items-center justify-content-center w-100">
-                    <h5 class="mb-0">Reports</h5>
-                </div>
-            </a>
-        </div>
+      <!-- Reports -->
+      <div class="col-6 col-md-3">
+        <a href="reports.php" class="dashboard-card">
+          <span class="card-icon">📊</span>
+          <div class="card-title">Reports</div>
+          <div class="card-subtitle">Analytics &amp; summaries</div>
+        </a>
+      </div>
 
     </div>
+  </div>
 </div>
 
-<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js" defer></script>
+<script src="assets/app.js" defer></script>
 </body>
 </html>

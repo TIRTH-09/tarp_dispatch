@@ -1,24 +1,341 @@
-<?php include 'includes/header.php'; ?>
-<div class="container" style="max-width: 600px;">
-    <h3 class="mb-3">Create New Packet Label</h3>
-    <div class="card shadow-sm">
-        <div class="card-body">
-            <form action="api/generate_packet.php" method="POST">
-                <div class="mb-3">
-                    <label class="form-label fw-bold">GSM (e.g., 120, 150)</label>
-                    <input type="number" name="gsm" class="form-control form-control-lg" required>
-                </div>
-                <div class="mb-3">
-                    <label class="form-label fw-bold">Size (e.g., 12x9)</label>
-                    <input type="text" name="size" class="form-control form-control-lg" required>
-                </div>
-                <div class="mb-3">
-                    <label class="form-label fw-bold">Color</label>
-                    <input type="text" name="color" class="form-control form-control-lg" required>
-                </div>
-                <button type="submit" class="btn btn-primary btn-lg w-100">Generate & Print Label</button>
-            </form>
+<?php
+// generate.php — Production: Add packets to the QR print queue
+require_once 'config/db.php';
+
+define('A4_SHEET_CAPACITY', 10);
+
+$success_message = '';
+$error_message   = '';
+$added_qr_ids    = [];
+
+// ── FORM SUBMISSION ──────────────────────────────────────────────
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $gsm    = isset($_POST['gsm'])         ? (int)   trim($_POST['gsm'])         : 0;
+    $width  = isset($_POST['size_width'])  ? (float) trim($_POST['size_width'])  : 0;
+    $height = isset($_POST['size_height']) ? (float) trim($_POST['size_height']) : 0;
+    $color  = isset($_POST['color'])       ? trim($_POST['color'])               : '';
+    $qty    = isset($_POST['quantity'])    ? (int)   trim($_POST['quantity'])    : 0;
+    $size   = ($width > 0 && $height > 0) ? $width . 'x' . $height : '';
+
+    // Count current queue
+    try {
+        $current_count = (int) $pdo->query(
+            "SELECT COUNT(*) FROM packets WHERE status = 'warehouse'"
+        )->fetchColumn();
+    } catch (PDOException $e) {
+        $current_count = 0;
+    }
+    $slots_free = A4_SHEET_CAPACITY - $current_count;
+
+    if ($gsm <= 0) {
+        $error_message = "GSM must be a positive number.";
+    } elseif ($width <= 0 || $height <= 0) {
+        $error_message = "Please enter a valid Width and Height for the size.";
+    } elseif ($color === '') {
+        $error_message = "Color cannot be empty.";
+    } elseif ($qty <= 0) {
+        $error_message = "Quantity must be at least 1.";
+    } elseif ($slots_free <= 0) {
+        $error_message = "The print queue is full (" . A4_SHEET_CAPACITY . "/" . A4_SHEET_CAPACITY . "). Print the current A4 sheet before adding more.";
+    } elseif ($qty > $slots_free) {
+        $error_message = "Only <strong>{$slots_free}</strong> slot(s) remaining. Reduce the quantity or print first.";
+    } else {
+        try {
+            $stmt = $pdo->prepare(
+                "INSERT INTO packets (qr_id, gsm, size, color, status)
+                 VALUES (:qr_id, :gsm, :size, :color, 'warehouse')"
+            );
+            $ts = time();
+            for ($i = 0; $i < $qty; $i++) {
+                $qr_id = 'PKT-' . $ts . '-' . ($i + 1) . '-' . rand(100, 999);
+                $stmt->execute([
+                    ':qr_id' => $qr_id,
+                    ':gsm'   => $gsm,
+                    ':size'  => $size,
+                    ':color' => $color,
+                ]);
+                $added_qr_ids[] = $qr_id;
+            }
+            $lbl = $qty === 1 ? 'sticker' : 'stickers';
+            $success_message = "&#x2705; <strong>{$qty} {$lbl}</strong> ({$gsm}&nbsp;GSM &middot; {$size}&nbsp;ft &middot; " . htmlspecialchars($color) . ") added to queue.";
+        } catch (PDOException $e) {
+            $error_message = "Database error: " . htmlspecialchars($e->getMessage());
+            $added_qr_ids  = [];
+        }
+    }
+}
+
+// ── FETCH QUEUE ───────────────────────────────────────────────────
+try {
+    $queue_packets = $pdo->query(
+        "SELECT id, qr_id, gsm, size, color, created_at
+         FROM   packets
+         WHERE  status = 'warehouse'
+         ORDER  BY created_at DESC
+         LIMIT  " . A4_SHEET_CAPACITY
+    )->fetchAll(PDO::FETCH_ASSOC);
+} catch (PDOException $e) {
+    $queue_packets = [];
+    $error_message = $error_message ?: "Could not load queue: " . htmlspecialchars($e->getMessage());
+}
+
+$queue_count = count($queue_packets);
+$slots_free  = A4_SHEET_CAPACITY - $queue_count;
+
+// Sticky field values on error
+$pv_gsm    = (isset($_POST['gsm'])         && $error_message) ? (int)  $_POST['gsm']                     : '';
+$pv_width  = (isset($_POST['size_width'])  && $error_message) ? htmlspecialchars($_POST['size_width'])    : '';
+$pv_height = (isset($_POST['size_height']) && $error_message) ? htmlspecialchars($_POST['size_height'])   : '';
+$pv_color  = (isset($_POST['color'])       && $error_message) ? htmlspecialchars($_POST['color'])         : '';
+$pv_qty    = (isset($_POST['quantity'])    && $error_message) ? (int)  $_POST['quantity']                 : 1;
+
+// Page config for header
+$page_title = 'QR Generate';
+$back_link  = 'index.php';
+$back_label = '← Dashboard';
+require_once 'includes/header.php';
+?>
+
+<div class="container py-4">
+
+  <!-- Page Header -->
+  <div class="page-header">
+    <h1>QR Generate</h1>
+    <p>Create packet QR labels and add them to the A4 print queue. Each sheet holds up to <strong><?= A4_SHEET_CAPACITY ?> stickers</strong>.</p>
+  </div>
+
+  <!-- Flash Messages -->
+  <?php if ($success_message): ?>
+  <div class="flash-success mb-4" data-auto-dismiss role="alert">
+    <span><?= $success_message ?></span>
+  </div>
+  <?php elseif ($error_message): ?>
+  <div class="flash-error mb-4" role="alert">
+    <span>&#x274C; <?= $error_message ?></span>
+  </div>
+  <?php endif; ?>
+
+  <div class="row g-4 align-items-start">
+
+    <!-- ═══ LEFT: Form ═══════════════════════════════════════════ -->
+    <div class="col-md-5">
+      <div class="form-card">
+        <div class="form-card-header">
+          <h5>New Packet Details</h5>
+          <p>One QR sticker will be generated per physical packet.</p>
         </div>
+        <div class="p-4">
+          <form method="POST" action="generate.php" id="generate-form" novalidate>
+
+            <!-- GSM -->
+            <div class="mb-3">
+              <label for="gsm" class="form-label-custom">GSM</label>
+              <input type="number" id="gsm" name="gsm" class="input-custom"
+                     placeholder="e.g. 120" min="1"
+                     value="<?= $pv_gsm ?>" required>
+            </div>
+
+            <!-- Size: two boxes -->
+            <div class="mb-3">
+              <label class="form-label-custom">Size (ft)</label>
+              <div class="size-row">
+                <input type="number" id="size_width" name="size_width"
+                       class="input-custom" placeholder="Width"
+                       min="0.1" step="0.1"
+                       value="<?= $pv_width ?>" required>
+                <span class="size-sep">&#xD7;</span>
+                <input type="number" id="size_height" name="size_height"
+                       class="input-custom" placeholder="Height"
+                       min="0.1" step="0.1"
+                       value="<?= $pv_height ?>" required>
+              </div>
+              <div class="size-preview-hint">
+                Preview: <strong id="size-preview"><?= ($pv_width && $pv_height) ? $pv_width . ' &times; ' . $pv_height . ' ft' : '&mdash; &times; &mdash; ft' ?></strong>
+              </div>
+            </div>
+
+            <!-- Color -->
+            <div class="mb-3">
+              <label for="color" class="form-label-custom">Color</label>
+              <input type="text" id="color" name="color" class="input-custom"
+                     placeholder="e.g. Blue" value="<?= $pv_color ?>" required>
+            </div>
+
+            <hr class="form-divider">
+
+            <!-- Quantity -->
+            <div class="mb-1">
+              <label for="quantity" class="form-label-custom">Quantity (stickers)</label>
+              <div class="qty-row">
+                <input type="number" id="quantity" name="quantity" class="input-custom"
+                       min="1" max="<?= A4_SHEET_CAPACITY ?>"
+                       value="<?= $pv_qty ?>" required>
+                <span class="slots-pill <?= $slots_free > 3 ? 'slots-ok' : ($slots_free > 0 ? 'slots-warn' : 'slots-full') ?>"
+                      id="slots-pill">
+                  <?= $slots_free > 0
+                      ? $slots_free . ' slot' . ($slots_free === 1 ? '' : 's') . ' free'
+                      : 'Queue full' ?>
+                </span>
+              </div>
+            </div>
+
+            <!-- Capacity bar -->
+            <div class="capacity-bar-wrap mb-4">
+              <div class="capacity-bar-label">
+                <span>A4 sheet capacity</span>
+                <span id="cap-label"><?= $queue_count ?>/<?= A4_SHEET_CAPACITY ?></span>
+              </div>
+              <div class="capacity-bar">
+                <div class="capacity-fill" id="cap-fill"
+                     style="width:<?= round($queue_count / A4_SHEET_CAPACITY * 100) ?>%;
+                            <?= $queue_count >= A4_SHEET_CAPACITY ? 'background:#dc2626' : ($queue_count >= 7 ? 'background:#d97706' : '') ?>">
+                </div>
+              </div>
+              <div class="size-preview-hint mt-1" id="cap-msg" style="min-height:1.1em"></div>
+            </div>
+
+            <button type="submit" class="btn-primary-custom" id="btn-add-queue">
+              + Add to Print Queue
+            </button>
+
+          </form>
+        </div>
+      </div>
     </div>
+
+    <!-- ═══ RIGHT: Queue ══════════════════════════════════════════ -->
+    <div class="col-md-7">
+      <div class="queue-card">
+        <div class="queue-card-header">
+          <div>
+            <span class="queue-title">Current Print Queue</span>
+            <span class="queue-count-badge"><?= $queue_count ?>/<?= A4_SHEET_CAPACITY ?></span>
+          </div>
+          <a href="print_queue.php" class="btn-print-custom" id="btn-print-a4">
+            &#x1F5A8; Print A4 Sheet
+          </a>
+        </div>
+
+        <?php if (empty($queue_packets)): ?>
+        <div class="queue-empty">
+          <span class="empty-icon">&#x1F4CB;</span>
+          <p>No packets in the queue yet.<br>Add some using the form on the left.</p>
+        </div>
+        <?php else: ?>
+        <ul class="queue-list">
+          <?php foreach ($queue_packets as $idx => $pkt): ?>
+          <li class="queue-item <?= in_array($pkt['qr_id'], $added_qr_ids, true) ? 'newly-added' : '' ?>">
+            <div class="queue-item-index"><?= $idx + 1 ?></div>
+            <div class="status-dot" title="In Warehouse"></div>
+            <div class="queue-item-specs">
+              <div class="queue-item-qr"><?= htmlspecialchars($pkt['qr_id']) ?></div>
+              <div>
+                <span class="spec-pill"><?= (int)$pkt['gsm'] ?> GSM</span>
+                <span class="spec-pill"><?= htmlspecialchars($pkt['size']) ?> ft</span>
+                <span class="spec-pill"><?= htmlspecialchars($pkt['color']) ?></span>
+              </div>
+            </div>
+            <div class="queue-item-time">
+              <?= date('d M, H:i', strtotime($pkt['created_at'])) ?>
+            </div>
+          </li>
+          <?php endforeach; ?>
+        </ul>
+        <?php endif; ?>
+      </div>
+    </div>
+
+  </div>
 </div>
-<?php include 'includes/footer.php'; ?>
+
+<!-- Scripts: defer so they never block rendering -->
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js" defer></script>
+<script src="assets/app.js" defer></script>
+
+<!-- Page-specific logic (needs PHP constants) — runs after DOM ready -->
+<script>
+(function () {
+  'use strict';
+
+  var CAPACITY  = <?= A4_SHEET_CAPACITY ?>;
+  var FILLED    = <?= $queue_count ?>;
+  var FREE      = <?= $slots_free ?>;
+
+  var widthEl   = document.getElementById('size_width');
+  var heightEl  = document.getElementById('size_height');
+  var preview   = document.getElementById('size-preview');
+  var qtyEl     = document.getElementById('quantity');
+  var slotsPill = document.getElementById('slots-pill');
+  var capFill   = document.getElementById('cap-fill');
+  var capLabel  = document.getElementById('cap-label');
+  var capMsg    = document.getElementById('cap-msg');
+  var submitBtn = document.getElementById('btn-add-queue');
+
+
+  /* Size preview */
+  function updatePreview() {
+    var w = parseFloat(widthEl.value), h = parseFloat(heightEl.value);
+    preview.textContent = (w > 0 && h > 0) ? w + ' × ' + h + ' ft'
+                        : (w > 0)           ? w + ' × — ft'
+                        : (h > 0)           ? '— × ' + h + ' ft'
+                        : '— × — ft';
+  }
+  widthEl.addEventListener('input', updatePreview);
+  heightEl.addEventListener('input', updatePreview);
+
+  /* Capacity bar & qty validation */
+  function updateCapacity() {
+    var qty      = parseInt(qtyEl.value) || 0;
+    var wouldUse = FILLED + qty;
+    var pct      = Math.min(wouldUse / CAPACITY * 100, 100);
+    var barColor = wouldUse > CAPACITY   ? '#dc2626'
+                 : wouldUse >= CAPACITY  ? '#d97706'
+                 : wouldUse >= CAPACITY * 0.7 ? '#d97706'
+                 : '';                    /* default gradient from CSS */
+
+    capFill.style.width      = pct + '%';
+    capFill.style.background = barColor || '';
+    capLabel.textContent     = Math.min(wouldUse, CAPACITY) + '/' + CAPACITY;
+
+    /* Slots pill */
+    slotsPill.className = 'slots-pill';
+    if (FREE <= 0) {
+      slotsPill.textContent = 'Queue full';
+      slotsPill.classList.add('slots-full');
+    } else if (FREE <= 3) {
+      slotsPill.textContent = FREE + ' slot' + (FREE === 1 ? '' : 's') + ' free';
+      slotsPill.classList.add('slots-warn');
+    } else {
+      slotsPill.textContent = FREE + ' slots free';
+      slotsPill.classList.add('slots-ok');
+    }
+
+    /* Inline message */
+    capMsg.style.color = '';
+    if (FREE <= 0) {
+      capMsg.textContent = 'Queue is full — print the current sheet first.';
+      capMsg.style.color = '#7f1d1d';
+    } else if (qty > FREE) {
+      capMsg.textContent = 'Exceeds free slots. Max you can add: ' + FREE + '.';
+      capMsg.style.color = '#713f12';
+    } else if (qty > 0 && wouldUse === CAPACITY) {
+      capMsg.textContent = 'This will fill the sheet exactly — ready to print!';
+      capMsg.style.color = '#14532d';
+    } else {
+      capMsg.textContent = '';
+    }
+
+    submitBtn.disabled = (qty < 1 || qty > FREE || FREE <= 0);
+  }
+  qtyEl.addEventListener('input', updateCapacity);
+  updateCapacity();
+
+  /* Scroll first newly-added item into view */
+  var firstNew = document.querySelector('.queue-item.newly-added');
+  if (firstNew) firstNew.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+
+  /* Print button is now a real link to print_queue.php — no JS handler needed */
+})();
+</script>
+</body>
+</html>
