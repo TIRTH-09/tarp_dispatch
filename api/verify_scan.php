@@ -48,6 +48,11 @@ try {
         exit;
     }
 
+    if ($packet['status'] !== 'warehouse') {
+        echo json_encode(['success' => false, 'message' => "Scan Rejected: Packet is currently in '{$packet['status']}' status. Only packets received into Warehouse can be dispatched."]);
+        exit;
+    }
+
     // 3. Validate specs match
     if ((int)$packet['gsm'] !== (int)$order['gsm'] ||
         $packet['size'] !== $order['size'] ||

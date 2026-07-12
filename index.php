@@ -8,11 +8,14 @@ try {
     $stmtProduced = $pdo->query("SELECT COUNT(*) AS total FROM packets WHERE DATE(created_at) = CURDATE()");
     $produced_today = (int)$stmtProduced->fetchColumn();
 
-    $stmtReceived = $pdo->query("SELECT COUNT(*) AS total FROM packets WHERE DATE(warehouse_received_at) = CURDATE()");
+    $stmtReceived = $pdo->query("SELECT COUNT(*) AS total FROM packets WHERE warehouse_received_at IS NOT NULL AND DATE(warehouse_received_at) = CURDATE()");
     $received_today = (int)$stmtReceived->fetchColumn();
 
-    $stmtDispatched = $pdo->query("SELECT COUNT(*) AS total FROM packets WHERE DATE(dispatched_at) = CURDATE()");
+    $stmtDispatched = $pdo->query("SELECT COUNT(*) AS total FROM packets WHERE dispatched_at IS NOT NULL AND DATE(dispatched_at) = CURDATE()");
     $dispatched_today = (int)$stmtDispatched->fetchColumn();
+
+    // Remaining in Warehouse Today = Received Today - Dispatched Today
+    $remaining_today = max(0, $received_today - $dispatched_today);
 
     // Fetch Section B: Live Warehouse Inventory (Only status = 'warehouse')
     $stmtWhTotal = $pdo->query("SELECT COUNT(*) AS total FROM packets WHERE status = 'warehouse'");
@@ -33,6 +36,7 @@ try {
     $produced_today = 0;
     $received_today = 0;
     $dispatched_today = 0;
+    $remaining_today = 0;
     $wh_total = 0;
     $wh_breakdown = [];
     $db_error = $e->getMessage();
@@ -149,6 +153,51 @@ try {
     font-size: 0.85rem;
     color: var(--gray-600);
   }
+
+  /* ═══ DARK MODE COMPATIBILITY FOR DASHBOARD ═══ */
+  [data-theme="dark"] .section-heading {
+    color: var(--primary-light);
+  }
+  [data-theme="dark"] .stat-card {
+    background: var(--gray-100);
+    border-color: var(--gray-200);
+  }
+  [data-theme="dark"] .stat-card-label {
+    color: var(--gray-400);
+  }
+  [data-theme="dark"] .stat-card-number.stat-produced { color: #818cf8 !important; }
+  [data-theme="dark"] .stat-card-number.stat-received { color: #34d399 !important; }
+  [data-theme="dark"] .stat-card-number.stat-dispatched { color: #60a5fa !important; }
+  [data-theme="dark"] .stat-card-number.stat-remaining { color: #fbbf24 !important; }
+
+  [data-theme="dark"] .stat-icon.icon-produced { background: rgba(99,102,241,0.2) !important; color: #818cf8 !important; }
+  [data-theme="dark"] .stat-icon.icon-received { background: rgba(16,185,129,0.2) !important; color: #34d399 !important; }
+  [data-theme="dark"] .stat-icon.icon-dispatched { background: rgba(59,130,246,0.2) !important; color: #60a5fa !important; }
+  [data-theme="dark"] .stat-icon.icon-remaining { background: rgba(245,158,11,0.2) !important; color: #fbbf24 !important; }
+
+  [data-theme="dark"] .inventory-card {
+    background: var(--gray-100);
+    border-color: var(--gray-200);
+  }
+  [data-theme="dark"] .inventory-header {
+    background: var(--gray-200);
+    border-bottom-color: var(--gray-300);
+    color: var(--gray-900);
+  }
+  [data-theme="dark"] .module-card {
+    background: var(--gray-100);
+    border-color: var(--gray-200);
+  }
+  [data-theme="dark"] .module-card:hover {
+    background: var(--gray-200);
+    border-color: var(--primary-light);
+  }
+  [data-theme="dark"] .module-card .card-title {
+    color: var(--gray-900);
+  }
+  [data-theme="dark"] .module-card .card-subtitle {
+    color: var(--gray-400);
+  }
 </style>
 
 <div class="dashboard-container">
@@ -168,38 +217,50 @@ try {
     
     <div class="row g-4">
       <!-- Produced Today -->
-      <div class="col-md-4">
+      <div class="col-sm-6 col-xl-3">
         <div class="stat-card">
           <div>
             <div class="stat-card-label">Produced Today</div>
-            <div class="stat-card-number" style="color: #6366f1;"><?= number_format($produced_today) ?></div>
+            <div class="stat-card-number stat-produced" style="color: #6366f1;"><?= number_format($produced_today) ?></div>
             <div style="font-size: 0.75rem; color: var(--gray-500); margin-top: 2px;">New QR packets printed</div>
           </div>
-          <div class="stat-icon" style="background: #e0e7ff; color: #4f46e5;">&#x1F5B8;</div>
+          <div class="stat-icon icon-produced" style="background: #e0e7ff; color: #4f46e5;">&#x1F5B8;</div>
         </div>
       </div>
 
       <!-- Received in Warehouse Today -->
-      <div class="col-md-4">
+      <div class="col-sm-6 col-xl-3">
         <div class="stat-card">
           <div>
             <div class="stat-card-label">Received in Warehouse</div>
-            <div class="stat-card-number" style="color: #059669;"><?= number_format($received_today) ?></div>
+            <div class="stat-card-number stat-received" style="color: #059669;"><?= number_format($received_today) ?></div>
             <div style="font-size: 0.75rem; color: var(--gray-500); margin-top: 2px;">Scanned into stock today</div>
           </div>
-          <div class="stat-icon" style="background: #d1fae5; color: #059669;">&#x1F3E2;</div>
+          <div class="stat-icon icon-received" style="background: #d1fae5; color: #059669;">&#x1F3E2;</div>
         </div>
       </div>
 
       <!-- Dispatched Today -->
-      <div class="col-md-4">
+      <div class="col-sm-6 col-xl-3">
         <div class="stat-card">
           <div>
             <div class="stat-card-label">Dispatched Today</div>
-            <div class="stat-card-number" style="color: #2563eb;"><?= number_format($dispatched_today) ?></div>
+            <div class="stat-card-number stat-dispatched" style="color: #2563eb;"><?= number_format($dispatched_today) ?></div>
             <div style="font-size: 0.75rem; color: var(--gray-500); margin-top: 2px;">Fulfilled customer orders</div>
           </div>
-          <div class="stat-icon" style="background: #dbeafe; color: #2563eb;">&#x1F69A;</div>
+          <div class="stat-icon icon-dispatched" style="background: #dbeafe; color: #2563eb;">&#x1F69A;</div>
+        </div>
+      </div>
+
+      <!-- Remaining in Warehouse Today -->
+      <div class="col-sm-6 col-xl-3">
+        <div class="stat-card">
+          <div>
+            <div class="stat-card-label">Remaining in Warehouse Today</div>
+            <div class="stat-card-number stat-remaining" style="color: #d97706;"><?= number_format($remaining_today) ?></div>
+            <div style="font-size: 0.75rem; color: var(--gray-500); margin-top: 2px;">Received today pending dispatch</div>
+          </div>
+          <div class="stat-icon icon-remaining" style="background: #fef3c7; color: #d97706;">&#x1F4E6;</div>
         </div>
       </div>
     </div>

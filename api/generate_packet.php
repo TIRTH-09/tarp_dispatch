@@ -13,7 +13,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $qr_id = 'PKT-' . time() . '-' . rand(100, 999);
 
     // Insert into database
-    $stmt = $pdo->prepare("INSERT INTO packets (qr_id, gsm, size, color, category, brand, status, warehouse_received_at) VALUES (?, ?, ?, ?, ?, ?, 'warehouse', NOW())");
+    $stmt = $pdo->prepare("INSERT INTO packets (qr_id, gsm, size, color, category, brand, status, warehouse_received_at) VALUES (?, ?, ?, ?, ?, ?, 'production', NULL)");
     
     if ($stmt->execute([$qr_id, $gsm, $size, $color, $category, $brand])) {
         // Redirect to the printing page, passing the data through the URL

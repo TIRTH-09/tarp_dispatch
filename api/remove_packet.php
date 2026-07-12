@@ -17,8 +17,8 @@ if (!$packet_id) {
 }
 
 try {
-    // Only allow deleting packets that are still in warehouse (not printed or dispatched)
-    $stmt = $pdo->prepare("DELETE FROM packets WHERE id = ? AND status = 'warehouse'");
+    // Only allow deleting packets that are still in production/queue (not dispatched)
+    $stmt = $pdo->prepare("DELETE FROM packets WHERE id = ? AND status IN ('production', 'warehouse') AND dispatched_at IS NULL");
     $stmt->execute([$packet_id]);
 
     if ($stmt->rowCount() > 0) {

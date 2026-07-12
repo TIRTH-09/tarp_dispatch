@@ -14,7 +14,7 @@ $mark_success = false;
 $mark_count   = 0;
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'mark_printed') {
     try {
-        $upd = $pdo->exec("UPDATE packets SET status = 'printed', printed_at = NOW() WHERE status = 'warehouse'");
+        $upd = $pdo->exec("UPDATE packets SET printed_at = NOW() WHERE status = 'production' AND printed_at IS NULL");
         $mark_count   = (int) $upd;
         $mark_success = true;
     } catch (PDOException $e) {
@@ -22,12 +22,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
     }
 }
 
-// ── Fetch all warehouse packets ──────────────────────────────────────
+// ── Fetch all unprinted production packets ──────────────────────────
 try {
     $packets = $pdo->query(
         "SELECT id, qr_id, gsm, size, color, category, created_at
          FROM   packets
-         WHERE  status = 'warehouse'
+         WHERE  status = 'production' AND printed_at IS NULL
          ORDER  BY created_at ASC"   // ASC: oldest first → sheet order is chronological
     )->fetchAll(PDO::FETCH_ASSOC);
 } catch (PDOException $e) {

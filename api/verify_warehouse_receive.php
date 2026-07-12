@@ -44,9 +44,9 @@ try {
         exit;
     }
 
-    if ($packet['status'] !== 'printed') {
+    if (!in_array($packet['status'], ['production', 'printed'], true)) {
         $pdo->rollBack();
-        echo json_encode(['success' => false, 'message' => "❌ Scan Rejected: Packet '{$qr_id}' is in state '{$packet['status']}'. Only Production ('printed') packets can be accepted."]);
+        echo json_encode(['success' => false, 'message' => "❌ Scan Rejected: Packet '{$qr_id}' is in state '{$packet['status']}'. Only Production packets can be accepted."]);
         exit;
     }
 

@@ -5,12 +5,14 @@ require_once 'config/db.php';
 try {
     // Packets Status Summary
     $stmt = $pdo->query("SELECT status, COUNT(*) as count FROM packets GROUP BY status");
-    $packet_counts = ['warehouse' => 0, 'printed' => 0, 'dispatched' => 0];
+    $packet_counts = ['production' => 0, 'warehouse' => 0, 'printed' => 0, 'dispatched' => 0];
     $total_packets = 0;
     while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
         $status = $row['status'] ?: 'warehouse';
         if (isset($packet_counts[$status])) {
             $packet_counts[$status] += (int)$row['count'];
+        } else {
+            $packet_counts['production'] += (int)$row['count'];
         }
         $total_packets += (int)$row['count'];
     }
@@ -39,7 +41,7 @@ try {
 
 } catch (PDOException $e) {
     $error_message = "Could not load reports: " . htmlspecialchars($e->getMessage());
-    $packet_counts = ['warehouse' => 0, 'printed' => 0, 'dispatched' => 0];
+    $packet_counts = ['production' => 0, 'warehouse' => 0, 'printed' => 0, 'dispatched' => 0];
     $order_counts  = ['pending' => 0, 'in_progress' => 0, 'completed' => 0];
     $total_packets = 0;
     $total_orders  = 0;
@@ -77,20 +79,26 @@ require_once 'includes/header.php';
         </div>
         <div class="p-3">
           <div class="row text-center g-3">
-            <div class="col-4">
-              <div class="p-3 rounded" style="background: var(--gray-100);">
+            <div class="col-6 col-xl-3">
+              <div class="p-3 rounded h-100" style="background: var(--gray-100);">
+                <div style="font-size:1.5rem; font-weight:800; color:var(--primary);"><?= $packet_counts['production'] ?></div>
+                <div style="font-size:0.8rem; font-weight:600; color:var(--gray-700);">Production</div>
+              </div>
+            </div>
+            <div class="col-6 col-xl-3">
+              <div class="p-3 rounded h-100" style="background: var(--gray-100);">
                 <div style="font-size:1.5rem; font-weight:800; color:var(--warning);"><?= $packet_counts['warehouse'] ?></div>
                 <div style="font-size:0.8rem; font-weight:600; color:var(--gray-700);">In Warehouse</div>
               </div>
             </div>
-            <div class="col-4">
-              <div class="p-3 rounded" style="background: var(--gray-100);">
-                <div style="font-size:1.5rem; font-weight:800; color:var(--primary);"><?= $packet_counts['printed'] ?></div>
+            <div class="col-6 col-xl-3">
+              <div class="p-3 rounded h-100" style="background: var(--gray-100);">
+                <div style="font-size:1.5rem; font-weight:800; color:var(--info);"><?= $packet_counts['printed'] ?></div>
                 <div style="font-size:0.8rem; font-weight:600; color:var(--gray-700);">Printed</div>
               </div>
             </div>
-            <div class="col-4">
-              <div class="p-3 rounded" style="background: var(--gray-100);">
+            <div class="col-6 col-xl-3">
+              <div class="p-3 rounded h-100" style="background: var(--gray-100);">
                 <div style="font-size:1.5rem; font-weight:800; color:var(--success);"><?= $packet_counts['dispatched'] ?></div>
                 <div style="font-size:0.8rem; font-weight:600; color:var(--gray-700);">Dispatched</div>
               </div>

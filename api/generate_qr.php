@@ -20,7 +20,7 @@ if ($gsm <= 0 || $size === '' || $color === '') {
 
 try {
     $qr_id = 'PKT-' . time() . '-' . rand(100, 999);
-    $stmt = $pdo->prepare("INSERT INTO packets (qr_id, gsm, size, color, status, warehouse_received_at) VALUES (?, ?, ?, ?, 'warehouse', NOW())");
+    $stmt = $pdo->prepare("INSERT INTO packets (qr_id, gsm, size, color, status, warehouse_received_at) VALUES (?, ?, ?, ?, 'production', NULL)");
     $stmt->execute([$qr_id, $gsm, $size, $color]);
 
     echo json_encode([

@@ -100,11 +100,11 @@ try {
         exit;
     }
 
-    if ($packet['status'] === 'printed') {
+    if ($packet['status'] === 'production' || $packet['status'] === 'printed') {
         $pdo->rollBack();
         echo json_encode([
             'success' => false, 
-            'message' => "Scan Rejected: Packet #{$qr_id} is still in 'Printed' status. It must be received in Warehouse before dispatching."
+            'message' => "Scan Rejected: Packet #{$qr_id} is currently in Production ('{$packet['status']}'). It must be received into Warehouse before dispatching."
         ]);
         exit;
     }

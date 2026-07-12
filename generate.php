@@ -30,7 +30,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     // Count current queue
     try {
         $current_count = (int) $pdo->query(
-            "SELECT COUNT(*) FROM packets WHERE status = 'warehouse'"
+            "SELECT COUNT(*) FROM packets WHERE status = 'production' AND printed_at IS NULL"
         )->fetchColumn();
     } catch (PDOException $e) {
         $current_count = 0;
@@ -57,7 +57,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         try {
             $stmt = $pdo->prepare(
                 "INSERT INTO packets (qr_id, gsm, size, color, category, brand, status, warehouse_received_at)
-                 VALUES (:qr_id, :gsm, :size, :color, :category, :brand, 'warehouse', NOW())"
+                 VALUES (:qr_id, :gsm, :size, :color, :category, :brand, 'production', NULL)"
             );
             $ts = time();
             for ($i = 0; $i < $qty; $i++) {
@@ -87,7 +87,7 @@ try {
     $queue_packets = $pdo->query(
         "SELECT id, qr_id, gsm, size, color, category, brand, created_at
          FROM   packets
-         WHERE  status = 'warehouse'
+         WHERE  status = 'production' AND printed_at IS NULL
          ORDER  BY created_at DESC
          LIMIT  " . A4_SHEET_CAPACITY
     )->fetchAll(PDO::FETCH_ASSOC);

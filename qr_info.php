@@ -85,10 +85,12 @@ require_once 'includes/header.php';
       <div>
         <?php if ($packet['status'] === 'dispatched'): ?>
           <span class="badge bg-success px-3 py-2" style="font-size:0.85rem;">Dispatched</span>
+        <?php elseif ($packet['status'] === 'warehouse'): ?>
+          <span class="badge bg-warning text-dark px-3 py-2" style="font-size:0.85rem;">In Warehouse</span>
         <?php elseif ($packet['status'] === 'printed'): ?>
           <span class="badge bg-info text-dark px-3 py-2" style="font-size:0.85rem;">Printed</span>
         <?php else: ?>
-          <span class="badge bg-warning text-dark px-3 py-2" style="font-size:0.85rem;">In Warehouse</span>
+          <span class="badge bg-primary px-3 py-2" style="font-size:0.85rem;">Production</span>
         <?php endif; ?>
       </div>
     </div>
