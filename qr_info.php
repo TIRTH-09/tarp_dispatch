@@ -107,19 +107,19 @@ require_once 'includes/header.php';
             <dd class="col-7 fw-bold m-0"><span class="spec-pill"><?= (int)$packet['gsm'] ?> GSM</span></dd>
 
             <dt class="col-5 text-muted">Size:</dt>
-            <dd class="col-7 fw-bold m-0"><span class="spec-pill"><?= htmlspecialchars($packet['size']) ?> ft</span></dd>
+            <dd class="col-7 fw-bold m-0"><span class="spec-pill"><?= htmlspecialchars($packet['size']) ?> <?= ($packet['size'] !== 'N/A' && $packet['size'] !== '-' && strpos($packet['size'], 'ft') === false) ? 'ft' : '' ?></span></dd>
 
             <dt class="col-5 text-muted">Color:</dt>
             <dd class="col-7 fw-bold m-0"><span class="spec-pill"><?= ucfirst(htmlspecialchars($packet['color'])) ?></span></dd>
 
             <dt class="col-5 text-muted">Brand:</dt>
-            <dd class="col-7 m-0">
-              <?= !empty($packet['brand']) ? '<strong>' . htmlspecialchars($packet['brand']) . '</strong>' : '<span class="text-muted fst-italic">Not Specified</span>' ?>
+            <dd class="col-7 fw-bold m-0">
+              <?= !empty($packet['brand']) ? '<span class="spec-pill" style="background:#ecfdf5;color:#047857;font-weight:700;">' . htmlspecialchars($packet['brand']) . '</span>' : '<span class="text-muted fst-italic">Not Specified</span>' ?>
             </dd>
 
             <dt class="col-5 text-muted">Category:</dt>
-            <dd class="col-7 m-0">
-              <?= !empty($packet['category']) ? htmlspecialchars($packet['category']) : '<span class="text-muted fst-italic">Not Specified</span>' ?>
+            <dd class="col-7 fw-bold m-0">
+              <?= !empty($packet['category']) ? '<span class="spec-pill" style="background:#eef2ff;color:var(--primary);font-weight:700;">' . htmlspecialchars($packet['category']) . '</span>' : '<span class="text-muted fst-italic">Not Specified</span>' ?>
             </dd>
 
             <dt class="col-5 text-muted">Weight:</dt>

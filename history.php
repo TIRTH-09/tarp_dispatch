@@ -74,8 +74,16 @@ require_once 'includes/header.php';
                 </a>
               </div>
               <div class="mt-1">
+                <?php if (!empty($pkt['category'])): ?>
+                <span class="spec-pill" style="background:#eef2ff;color:var(--primary);font-weight:700;"><?= htmlspecialchars($pkt['category']) ?></span>
+                <?php endif; ?>
+                <?php if (!empty($pkt['brand'])): ?>
+                <span class="spec-pill" style="background:#ecfdf5;color:#047857;font-weight:700;"><?= htmlspecialchars($pkt['brand']) ?></span>
+                <?php endif; ?>
                 <span class="spec-pill"><?= (int)$pkt['gsm'] ?> GSM</span>
-                <span class="spec-pill"><?= htmlspecialchars($pkt['size']) ?> ft</span>
+                <?php if (!empty($pkt['size']) && $pkt['size'] !== 'N/A' && $pkt['size'] !== '-'): ?>
+                <span class="spec-pill"><?= htmlspecialchars($pkt['size']) ?> <?= strpos($pkt['size'], 'ft') === false ? 'ft' : '' ?></span>
+                <?php endif; ?>
                 <span class="spec-pill"><?= htmlspecialchars($pkt['color']) ?></span>
               </div>
               <?php if (!empty($pkt['customer_name'])): ?>
@@ -121,7 +129,17 @@ require_once 'includes/header.php';
                 #<?= $order['id'] ?> — <?= htmlspecialchars($order['customer_name']) ?>
               </div>
               <div class="mt-1">
-                <span class="spec-pill"><?= (int)$order['gsm'] ?> GSM &middot; <?= htmlspecialchars($order['size']) ?> ft</span>
+                <?php if (!empty($order['category'])): ?>
+                <span class="spec-pill" style="background:#eef2ff;color:var(--primary);font-weight:700;"><?= htmlspecialchars($order['category']) ?></span>
+                <?php endif; ?>
+                <?php if (!empty($order['brand'])): ?>
+                <span class="spec-pill" style="background:#ecfdf5;color:#047857;font-weight:700;"><?= htmlspecialchars($order['brand']) ?></span>
+                <?php endif; ?>
+                <span class="spec-pill"><?= (int)$order['gsm'] ?> GSM</span>
+                <?php if (!empty($order['size']) && $order['size'] !== 'N/A' && $order['size'] !== '-'): ?>
+                <span class="spec-pill"><?= htmlspecialchars($order['size']) ?> <?= strpos($order['size'], 'ft') === false ? 'ft' : '' ?></span>
+                <?php endif; ?>
+                <span class="spec-pill"><?= htmlspecialchars($order['color']) ?></span>
               </div>
               <div class="queue-item-time mt-1">
                 Created: <?= date('d M, H:i', strtotime($order['created_at'])) ?>

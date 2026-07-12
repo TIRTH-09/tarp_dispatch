@@ -25,7 +25,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
 // ── Fetch all warehouse packets ──────────────────────────────────────
 try {
     $packets = $pdo->query(
-        "SELECT id, qr_id, gsm, size, color, created_at
+        "SELECT id, qr_id, gsm, size, color, category, created_at
          FROM   packets
          WHERE  status = 'warehouse'
          ORDER  BY created_at ASC"   // ASC: oldest first → sheet order is chronological
@@ -316,91 +316,156 @@ $total_sheets = (int) ceil($total / 10);
        STICKER CELL
     ═══════════════════════════════════════════════════════════════ */
     .sticker {
-        width:  95mm;
-        height: 55mm;
+        width: 98.75mm;
+        height: 55.4mm;
         border: 1px dashed var(--gray-200);
         border-radius: 4px;
         display: flex;
         flex-direction: column;
-        align-items: center;
         justify-content: space-between;
-        padding: 3.5mm 3mm 2.5mm;
+        padding: 2.5mm 3mm 2.5mm;
         overflow: hidden;
         background: #fff;
         position: relative;
     }
 
-    /* Indigo top accent stripe */
-    .sticker::before {
-        content: '';
-        position: absolute;
-        top: 0; left: 0; right: 0;
-        height: 2.5mm;
-        background: linear-gradient(90deg, #4f46e5, #818cf8);
-        border-radius: 3px 3px 0 0;
-    }
-
-    .sticker-company {
-        font-size: 5pt;
-        font-weight: 700;
-        letter-spacing: 0.09em;
-        text-transform: uppercase;
-        color: var(--primary);
+    /* Top company bar */
+    .sticker-company-bar {
+        width: 100%;
         text-align: center;
-        margin-top: 1.5mm;
-        white-space: nowrap;
+        border-bottom: 0.5pt solid #111827;
+        padding-bottom: 1mm;
+        margin-bottom: 1.5mm;
+        flex-shrink: 0;
     }
-
-    .sticker-specs {
-        text-align: center;
-        line-height: 1.3;
-    }
-    .sticker-gsm-size {
-        font-size: 10.5pt;
+    .sticker-company-name {
+        font-size: 8pt;
         font-weight: 800;
-        color: var(--gray-900);
-        letter-spacing: 0.01em;
-    }
-    .sticker-color-line {
-        font-size: 7pt;
-        font-weight: 600;
-        color: var(--gray-500);
-        margin-top: 0.5mm;
-        text-transform: uppercase;
         letter-spacing: 0.04em;
+        color: #111827;
+        text-transform: uppercase;
+        font-family: var(--font-sans);
     }
 
-    .sticker-qr {
+    /* Main body: Left specs, Right QR */
+    .sticker-main-body {
+        display: flex;
+        flex-direction: row;
+        justify-content: space-between;
+        align-items: center;
+        width: 100%;
+        flex: 1;
+        overflow: hidden;
+        gap: 1.5mm;
+    }
+
+    .sticker-info-left {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        overflow: hidden;
+        text-align: left;
+    }
+
+    .sticker-badges-row {
+        display: flex;
+        gap: 1mm;
+        flex-wrap: wrap;
+        align-items: center;
+        margin-bottom: 1.5mm;
+    }
+
+    .sticker-category-badge {
+        font-size: 7.5pt;
+        font-weight: 800;
+        color: var(--primary);
+        background: #eef2ff;
+        padding: 0.5mm 1.5mm;
+        border-radius: 2px;
+        display: inline-block;
+        border: 0.3pt solid #c7d2fe;
+        text-transform: uppercase;
+    }
+
+    .sticker-brand-badge {
+        font-size: 7.5pt;
+        font-weight: 800;
+        color: #047857;
+        background: #ecfdf5;
+        padding: 0.5mm 1.5mm;
+        border-radius: 2px;
+        display: inline-block;
+        border: 0.3pt solid #a7f3d0;
+        text-transform: uppercase;
+    }
+
+    .sticker-spec-row {
+        font-size: 9.5pt;
+        line-height: 1.35;
+        color: #111827;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+    .sticker-label {
+        font-weight: 600;
+        color: #4b5563;
+        font-size: 8pt;
+    }
+    .sticker-val {
+        font-weight: 800;
+        color: #111827;
+        font-size: 10.2pt;
+    }
+
+    .sticker-id-line {
+        font-family: var(--font-mono);
+        font-size: 7pt;
+        font-weight: 700;
+        color: #374151;
+        margin-top: 1mm;
+        word-break: break-all;
+        line-height: 1.2;
+    }
+
+    /* Right: Large QR with 1.5mm quiet zone */
+    .sticker-qr-right {
+        width: 43mm;
+        height: 43mm;
         flex-shrink: 0;
         display: flex;
         align-items: center;
         justify-content: center;
-        /* qrcode.js generates a canvas + img; ensure both are contained */
-    }
-    .sticker-qr canvas,
-    .sticker-qr img {
-        display: block;
-        width: 80px !important;
-        height: 80px !important;
+        background: #fff;
+        border: 0.3pt solid #e5e7eb;
+        border-radius: 3px;
+        padding: 1.5mm;
     }
 
-    .sticker-id {
-        font-family: var(--font-mono);
-        font-size: 4.5pt;
-        color: var(--gray-400);
-        text-align: center;
-        letter-spacing: 0.04em;
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        width: 100%;
+    .sticker-qr-box {
+        width: 40mm;
+        height: 40mm;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+    .sticker-qr-box canvas {
+        display: none !important;
+    }
+    .sticker-qr-box img {
+        display: block !important;
+        width: 40mm !important;
+        height: 40mm !important;
+        object-fit: contain;
     }
 
     .sticker-empty {
         border: 1px dashed var(--gray-100) !important;
         background: var(--gray-100) !important;
     }
-    .sticker-empty::before { display: none; }
+    .sticker-empty .sticker-company-bar,
+    .sticker-empty .sticker-main-body { display: none !important; }
 
     /* ═══════════════════════════════════════════════════════════════
        EMPTY STATE
@@ -565,22 +630,140 @@ $total_sheets = (int) ceil($total / 10);
             overflow: hidden !important;
         }
 
-        .sticker::before {
-            height: 1.8mm !important;
-            background: linear-gradient(90deg, #4f46e5, #818cf8) !important;
+        .sticker-company-bar {
+            width: 100% !important;
+            text-align: center !important;
+            border-bottom: 0.5pt solid #111827 !important;
+            padding-bottom: 1mm !important;
+            margin-bottom: 1.5mm !important;
+        }
+        .sticker-company-name {
+            font-size: 8pt !important;
+            font-weight: 800 !important;
+            letter-spacing: 0.04em !important;
+            color: #111827 !important;
         }
 
-        .sticker-qr canvas,
-        .sticker-qr img {
-            width: 76px !important;
-            height: 76px !important;
+        .sticker-main-body {
+            display: flex !important;
+            flex-direction: row !important;
+            justify-content: space-between !important;
+            align-items: center !important;
+            width: 100% !important;
+            flex: 1 !important;
+            overflow: hidden !important;
+            gap: 1.5mm !important;
+        }
+
+        .sticker-info-left {
+            flex: 1 !important;
+            display: flex !important;
+            flex-direction: column !important;
+            justify-content: center !important;
+            overflow: hidden !important;
+            text-align: left !important;
+        }
+
+        .sticker-badges-row {
+            display: flex !important;
+            gap: 1mm !important;
+            flex-wrap: wrap !important;
+            align-items: center !important;
+            margin-bottom: 1.5mm !important;
+        }
+
+        .sticker-category-badge {
+            font-size: 7.5pt !important;
+            font-weight: 800 !important;
+            color: var(--primary) !important;
+            background: #eef2ff !important;
+            padding: 0.5mm 1.5mm !important;
+            border-radius: 2px !important;
+            display: inline-block !important;
+            border: 0.3pt solid #c7d2fe !important;
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
+            text-transform: uppercase !important;
+        }
+
+        .sticker-brand-badge {
+            font-size: 7.5pt !important;
+            font-weight: 800 !important;
+            color: #047857 !important;
+            background: #ecfdf5 !important;
+            padding: 0.5mm 1.5mm !important;
+            border-radius: 2px !important;
+            display: inline-block !important;
+            border: 0.3pt solid #a7f3d0 !important;
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
+            text-transform: uppercase !important;
+        }
+
+        .sticker-spec-row {
+            font-size: 9.5pt !important;
+            line-height: 1.35 !important;
+            color: #111827 !important;
+            white-space: nowrap !important;
+            overflow: hidden !important;
+        }
+        .sticker-label {
+            font-weight: 600 !important;
+            color: #4b5563 !important;
+            font-size: 8pt !important;
+        }
+        .sticker-val {
+            font-weight: 800 !important;
+            color: #111827 !important;
+            font-size: 10.2pt !important;
+        }
+
+        .sticker-id-line {
+            font-family: var(--font-mono) !important;
+            font-size: 7pt !important;
+            font-weight: 700 !important;
+            color: #374151 !important;
+            margin-top: 1mm !important;
+            word-break: break-all !important;
+            line-height: 1.2 !important;
+        }
+
+        .sticker-qr-right {
+            width: 43mm !important;
+            height: 43mm !important;
+            flex-shrink: 0 !important;
+            display: flex !important;
+            align-items: center !important;
+            justify-content: center !important;
+            background: #fff !important;
+            border: 0.3pt solid #e5e7eb !important;
+            border-radius: 3px !important;
+            padding: 1.5mm !important;
+        }
+
+        .sticker-qr-box {
+            width: 40mm !important;
+            height: 40mm !important;
+            display: flex !important;
+            align-items: center !important;
+            justify-content: center !important;
+        }
+        .sticker-qr-box canvas {
+            display: none !important;
+        }
+        .sticker-qr-box img {
+            display: block !important;
+            width: 40mm !important;
+            height: 40mm !important;
+            object-fit: contain !important;
         }
 
         .sticker-empty {
             border: 0.3pt dashed #e5e7eb !important;
             background: #fafafa !important;
         }
-        .sticker-empty::before { display: none !important; }
+        .sticker-empty .sticker-company-bar,
+        .sticker-empty .sticker-main-body { display: none !important; }
 
         /* Copy sheets added by JS get same page-break treatment */
         .sticker-sheet-copy {
@@ -734,60 +917,7 @@ $total_sheets = (int) ceil($total / 10);
     <!-- ═══════════════════════════════════════════════════════════
          STICKER SHEETS — PHP renders the base layout
     ═══════════════════════════════════════════════════════════════ -->
-    <div id="sheets-container">
-    <?php
-    $sheet_num  = 0;
-    $in_sheet   = false;
-    $on_sheet   = 0;
-
-    foreach ($packets as $i => $pkt):
-        if ($i % 10 === 0):
-            if ($in_sheet): ?>
-                    </div><!-- /.sticker-grid -->
-                </div><!-- /.sticker-sheet -->
-            <?php endif;
-            $sheet_num++;
-            $in_sheet = true;
-            $on_sheet = 0;
-    ?>
-
-        <!-- Sheet divider label (hidden at print) -->
-        <div class="sheet-label no-print">Sheet <?= $sheet_num ?> of <?= $total_sheets ?></div>
-
-        <div class="sticker-sheet" data-sheet="<?= $sheet_num ?>">
-            <div class="sticker-grid">
-    <?php endif;
-        $on_sheet++;
-    ?>
-
-        <!-- Sticker #<?= $i + 1 ?> -->
-        <div class="sticker"
-             data-qr="<?= htmlspecialchars($pkt['qr_id']) ?>"
-             data-gsm="<?= (int)$pkt['gsm'] ?>"
-             data-size="<?= htmlspecialchars($pkt['size']) ?>"
-             data-color="<?= htmlspecialchars($pkt['color']) ?>"
-             id="sticker-<?= $i ?>">
-            <div class="sticker-company">ESSEN Speciality Films</div>
-            <div class="sticker-specs">
-                <div class="sticker-gsm-size"><?= (int)$pkt['gsm'] ?> GSM &nbsp;|&nbsp; <?= htmlspecialchars($pkt['size']) ?> ft</div>
-                <div class="sticker-color-line"><?= htmlspecialchars($pkt['color']) ?></div>
-            </div>
-            <div class="sticker-qr" id="qr-<?= $i ?>"></div>
-            <div class="sticker-id"><?= htmlspecialchars($pkt['qr_id']) ?></div>
-        </div>
-
-    <?php endforeach; ?>
-
-    <?php
-    // Pad last sheet with empty cells to maintain grid alignment
-    if ($in_sheet && $on_sheet < 10):
-        for ($e = 0; $e < (10 - $on_sheet); $e++): ?>
-        <div class="sticker sticker-empty"></div>
-    <?php endfor; endif; ?>
-
-            </div><!-- /.sticker-grid -->
-        </div><!-- /.sticker-sheet -->
-    </div><!-- /#sheets-container -->
+    <div id="sheets-container"></div>
 
     <?php endif; ?>
 
@@ -801,100 +931,154 @@ $total_sheets = (int) ceil($total / 10);
 (function () {
     'use strict';
 
-    /* ─── 1. Render QR codes on all base stickers ──────────────── */
-    var baseStickers = document.querySelectorAll('.sticker[data-qr]');
+    var rawPackets = <?= json_encode($packets) ?>;
+    var copiesSelect = document.getElementById('copies-select');
 
-    baseStickers.forEach(function (sticker, idx) {
-        var qrValue  = sticker.getAttribute('data-qr');
-        var targetEl = document.getElementById('qr-' + idx);
-        if (!targetEl || !qrValue) return;
+    function renderSheets(copies) {
+        var container = document.getElementById('sheets-container');
+        if (!container) return;
+        container.innerHTML = '';
 
-        try {
-            new QRCode(targetEl, {
-                text:         qrValue,
-                width:        80,
-                height:       80,
-                colorDark:    '#111827',
-                colorLight:   '#ffffff',
-                correctLevel: QRCode.CorrectLevel.M
-            });
-        } catch (e) {
-            // Fallback: show QR value as text if library fails
-            targetEl.textContent = qrValue;
-        }
-    });
+        if (!rawPackets || rawPackets.length === 0) return;
 
-    /* ─── 2. Print with copies ─────────────────────────────────── */
-    // Strategy: for each sticker sheet, clone it (copies-1) times.
-    // qrcode.js renders to a <canvas> + <img>. Cloned canvases are
-    // blank, so we convert each canvas to a data-URL <img> before
-    // cloning, then strip the empty canvas from the clone.
-
-    var clonedSheets = [];  // track inserted clones for cleanup
-
-    function convertCanvasToImg(container) {
-        var canvases = container.querySelectorAll('canvas');
-        canvases.forEach(function (canvas) {
-            var img = new Image();
-            img.src    = canvas.toDataURL('image/png');
-            img.width  = canvas.width;
-            img.height = canvas.height;
-            img.style.width  = canvas.offsetWidth  + 'px';
-            img.style.height = canvas.offsetHeight + 'px';
-            canvas.parentNode.replaceChild(img, canvas);
+        // Expand packets by number of copies
+        var expanded = [];
+        rawPackets.forEach(function (pkt) {
+            for (var c = 0; c < copies; c++) {
+                expanded.push(pkt);
+            }
         });
+
+        var totalSheets = Math.ceil(expanded.length / 10) || 1;
+        var sheetNum = 0;
+        var onSheet = 0;
+        var grid = null;
+
+        expanded.forEach(function (pkt, idx) {
+            if (idx % 10 === 0) {
+                sheetNum++;
+                var label = document.createElement('div');
+                label.className = 'sheet-label no-print';
+                label.textContent = 'Sheet ' + sheetNum + ' of ' + totalSheets;
+                container.appendChild(label);
+
+                var sheet = document.createElement('div');
+                sheet.className = 'sticker-sheet';
+                sheet.setAttribute('data-sheet', sheetNum);
+
+                grid = document.createElement('div');
+                grid.className = 'sticker-grid';
+                sheet.appendChild(grid);
+                container.appendChild(sheet);
+                onSheet = 0;
+            }
+            onSheet++;
+
+            var sticker = document.createElement('div');
+            sticker.className = 'sticker';
+            sticker.setAttribute('data-qr', pkt.qr_id);
+
+            var catName = (pkt.category && pkt.category.trim() !== '') ? pkt.category : 'Tarpaulin';
+            var brandBadge = (pkt.brand && pkt.brand.trim() !== '') ? '<div class="sticker-brand-badge">' + pkt.brand + '</div>' : '';
+            var sizeStr = pkt.size || 'N/A';
+            var sizeRowHtml = '';
+            if (sizeStr !== 'N/A' && sizeStr !== '-') {
+                var dispSize = sizeStr + (sizeStr.indexOf('ft') === -1 ? ' ft' : '');
+                sizeRowHtml = '<div class="sticker-spec-row"><span class="sticker-label">Size:</span> <span class="sticker-val">' + dispSize + '</span></div>';
+            }
+
+            sticker.innerHTML = 
+                '<div class="sticker-company-bar">' +
+                    '<span class="sticker-company-name">ESSEN SPECIALITY FILMS PVT. LTD.</span>' +
+                '</div>' +
+                '<div class="sticker-main-body">' +
+                    '<div class="sticker-info-left">' +
+                        '<div class="sticker-badges-row">' +
+                            '<div class="sticker-category-badge">' + catName + '</div>' +
+                            brandBadge +
+                        '</div>' +
+                        '<div class="sticker-spec-row"><span class="sticker-label">GSM:</span> <span class="sticker-val">' + (parseInt(pkt.gsm, 10) || 0) + '</span></div>' +
+                        sizeRowHtml +
+                        '<div class="sticker-spec-row"><span class="sticker-label">Color:</span> <span class="sticker-val">' + (pkt.color || '') + '</span></div>' +
+                        '<div class="sticker-id-line">' + pkt.qr_id + '</div>' +
+                    '</div>' +
+                    '<div class="sticker-qr-right">' +
+                        '<div class="sticker-qr-box" id="qr-box-' + idx + '"></div>' +
+                    '</div>' +
+                '</div>';
+
+            grid.appendChild(sticker);
+        });
+
+        // Pad last sheet with empty stickers to complete the 2x5 grid cleanly
+        if (grid && onSheet < 10) {
+            for (var e = 0; e < (10 - onSheet); e++) {
+                var empty = document.createElement('div');
+                empty.className = 'sticker sticker-empty';
+                grid.appendChild(empty);
+            }
+        }
+
+        // Initialize QRCode for every generated sticker directly
+        expanded.forEach(function (pkt, idx) {
+            var targetEl = document.getElementById('qr-box-' + idx);
+            if (!targetEl || !pkt.qr_id) return;
+            try {
+                new QRCode(targetEl, {
+                    text:         pkt.qr_id,
+                    width:        140,
+                    height:       140,
+                    colorDark:    '#111827',
+                    colorLight:   '#ffffff',
+                    correctLevel: QRCode.CorrectLevel.M
+                });
+            } catch (err) {
+                targetEl.textContent = pkt.qr_id;
+            }
+        });
+
+        // Update bar-meta count if present
+        var barMeta = document.querySelector('.bar-meta');
+        if (barMeta) {
+            barMeta.innerHTML = expanded.length + ' sticker' + (expanded.length !== 1 ? 's' : '') + ' &middot; ' + totalSheets + ' sheet' + (totalSheets !== 1 ? 's' : '');
+        }
     }
 
-    function removeClones() {
-        clonedSheets.forEach(function (el) {
-            if (el && el.parentNode) el.parentNode.removeChild(el);
+    if (copiesSelect) {
+        copiesSelect.addEventListener('change', function () {
+            var copies = parseInt(this.value, 10) || 1;
+            renderSheets(copies);
         });
-        clonedSheets = [];
     }
 
     window.executePrint = function () {
-        var copies = parseInt(document.getElementById('copies-select').value, 10) || 1;
-
-        removeClones(); // clean up any previous run
-
-        if (copies > 1) {
-            var sheets = document.querySelectorAll('#sheets-container .sticker-sheet');
-
-            sheets.forEach(function (sheet) {
-                // First, bake all QR canvases in the ORIGINAL sheet into <img> tags
-                convertCanvasToImg(sheet);
-
-                for (var c = 1; c < copies; c++) {
-                    var clone = sheet.cloneNode(true); // deep clone (canvas already replaced with img)
-                    clone.removeAttribute('data-sheet');
-                    clone.classList.add('sticker-sheet-copy');
-                    // Remove ids from clone to avoid duplicates
-                    clone.querySelectorAll('[id]').forEach(function (el) { el.removeAttribute('id'); });
-                    sheet.parentNode.insertBefore(clone, sheet.nextSibling);
-                    clonedSheets.push(clone);
-                }
-            });
-        }
-
-        window.print();
-
-        // After the print dialog closes, remove clones and restore state
-        setTimeout(removeClones, 2000);
+        var copies = parseInt(copiesSelect ? copiesSelect.value : 1, 10) || 1;
+        renderSheets(copies);
+        setTimeout(function () {
+            window.print();
+        }, 150);
     };
 
-    /* ─── 3. Keyboard: close overlay on Escape ─────────────────── */
+    // Initial render with selected copies
+    renderSheets(copiesSelect ? (parseInt(copiesSelect.value, 10) || 1) : 1);
+
+    /* ─── Keyboard: close overlay on Escape ─────────────────── */
     document.addEventListener('keydown', function (e) {
         if (e.key === 'Escape') {
-            document.getElementById('confirm-overlay').classList.remove('active');
+            var ov = document.getElementById('confirm-overlay');
+            if (ov) ov.classList.remove('active');
         }
     });
 
-    /* ─── 4. Close overlay on backdrop click ───────────────────── */
-    document.getElementById('confirm-overlay').addEventListener('click', function (e) {
-        if (e.target === this) this.classList.remove('active');
-    });
+    /* ─── Close overlay on backdrop click ───────────────────── */
+    var ovEl = document.getElementById('confirm-overlay');
+    if (ovEl) {
+        ovEl.addEventListener('click', function (e) {
+            if (e.target === this) this.classList.remove('active');
+        });
+    }
 
-    /* ─── 5. Auto-dismiss success flash ────────────────────────── */
+    /* ─── Auto-dismiss success flash ────────────────────────── */
     var flash = document.getElementById('flash-ok');
     if (flash) {
         setTimeout(function () {

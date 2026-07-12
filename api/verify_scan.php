@@ -51,10 +51,12 @@ try {
     // 3. Validate specs match
     if ((int)$packet['gsm'] !== (int)$order['gsm'] ||
         $packet['size'] !== $order['size'] ||
-        strtolower(trim($packet['color'])) !== strtolower(trim($order['color']))) {
+        strtolower(trim($packet['color'])) !== strtolower(trim($order['color'])) ||
+        (!empty($order['category']) && !empty($packet['category']) && strcasecmp(trim($packet['category']), trim($order['category'])) !== 0) ||
+        (!empty($order['brand']) && !empty($packet['brand']) && strcasecmp(trim($packet['brand']), trim($order['brand'])) !== 0)) {
         
-        $msg = "Spec mismatch! Needed: {$order['gsm']} GSM, {$order['size']} ft, {$order['color']}. " .
-               "Got: {$packet['gsm']} GSM, {$packet['size']} ft, {$packet['color']}.";
+        $msg = "Spec mismatch! Needed: " . (!empty($order['category']) ? "{$order['category']}, " : "") . (!empty($order['brand']) ? "{$order['brand']}, " : "") . "{$order['gsm']} GSM, {$order['size']} ft, {$order['color']}. " .
+               "Got: " . (!empty($packet['category']) ? "{$packet['category']}, " : "") . (!empty($packet['brand']) ? "{$packet['brand']}, " : "") . "{$packet['gsm']} GSM, {$packet['size']} ft, {$packet['color']}.";
         echo json_encode(['success' => false, 'message' => $msg]);
         exit;
     }

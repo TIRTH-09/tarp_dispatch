@@ -19,18 +19,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
         try {
             $pdo->beginTransaction();
             $stmt = $pdo->prepare(
-                "INSERT INTO dispatch_orders (customer_name, gsm, size, color, target_qty, status)
-                 VALUES (:customer_name, :gsm, :size, :color, :target_qty, 'pending')"
+                "INSERT INTO dispatch_orders (customer_name, category, brand, gsm, size, color, target_qty, status)
+                 VALUES (:customer_name, :category, :brand, :gsm, :size, :color, :target_qty, 'pending')"
             );
             $count = 0;
             foreach ($items as $item) {
-                $gsm  = isset($item['gsm'])  ? (int) $item['gsm']  : 0;
-                $size = isset($item['size']) ? trim($item['size']) : '';
-                $color= isset($item['color'])? trim($item['color']): '';
-                $qty  = isset($item['qty'])  ? (int) $item['qty']  : 0;
-                if ($gsm > 0 && $size !== '' && $color !== '' && $qty > 0) {
+                $category = isset($item['category']) ? trim($item['category']) : 'Tarpaulin';
+                $brand    = isset($item['brand']) && in_array(trim($item['brand']), ['Esslene', 'Essguard'], true) ? trim($item['brand']) : 'Esslene';
+                $gsm      = isset($item['gsm'])      ? (int) $item['gsm']  : 0;
+                $size     = isset($item['size'])     ? trim($item['size']) : 'N/A';
+                $color    = isset($item['color'])    ? trim($item['color']): '';
+                $qty      = isset($item['qty'])      ? (int) $item['qty']  : 0;
+                if ($gsm > 0 && $color !== '' && $qty > 0) {
                     $stmt->execute([
                         ':customer_name' => $customer_name,
+                        ':category'      => $category,
+                        ':brand'         => $brand,
                         ':gsm'           => $gsm,
                         ':size'          => $size,
                         ':color'         => $color,
@@ -108,6 +112,26 @@ require_once 'includes/header.php';
                    placeholder="e.g. Acme Corp" required>
           </div>
 
+          <!-- Product Category -->
+          <div class="mb-3">
+            <label for="category" class="form-label-custom">Product Category</label>
+            <select id="category" class="input-custom" required>
+              <option value="Tarpaulin" selected>Tarpaulin</option>
+              <option value="Tarpaulin Roll">Tarpaulin Roll</option>
+              <option value="Punch">Punch</option>
+              <option value="Bike Cover">Bike Cover</option>
+            </select>
+          </div>
+
+          <!-- Brand -->
+          <div class="mb-3">
+            <label for="brand" class="form-label-custom">Brand</label>
+            <select id="brand" class="input-custom" required>
+              <option value="Esslene" selected>Esslene</option>
+              <option value="Essguard">Essguard</option>
+            </select>
+          </div>
+
           <hr class="form-divider">
 
           <!-- GSM -->
@@ -117,14 +141,14 @@ require_once 'includes/header.php';
                    placeholder="e.g. 120" min="1" required>
           </div>
 
-          <!-- Size: two boxes -->
-          <div class="mb-3">
-            <label class="form-label-custom">Size (ft)</label>
+          <!-- Size: dynamically toggled -->
+          <div class="mb-3" id="size-group">
+            <label class="form-label-custom" id="size-label">Size (ft)</label>
             <div class="size-row">
               <input type="number" id="size_width"
                      class="input-custom" placeholder="Width"
                      min="0.1" step="0.1" required>
-              <span class="size-sep">&#xD7;</span>
+              <span class="size-sep" id="size-sep">&#xD7;</span>
               <input type="number" id="size_height"
                      class="input-custom" placeholder="Height"
                      min="0.1" step="0.1" required>
@@ -208,8 +232,14 @@ require_once 'includes/header.php';
                 <?php endif; ?>
               </div>
               <div>
+                <span class="spec-pill" style="background:#eef2ff;color:var(--primary);font-weight:700;"><?= !empty($order['category']) ? htmlspecialchars($order['category']) : 'Tarpaulin' ?></span>
+                <?php if (!empty($order['brand'])): ?>
+                <span class="spec-pill" style="background:#ecfdf5;color:#047857;font-weight:700;"><?= htmlspecialchars($order['brand']) ?></span>
+                <?php endif; ?>
                 <span class="spec-pill"><?= (int)$order['gsm'] ?> GSM</span>
-                <span class="spec-pill"><?= htmlspecialchars($order['size']) ?> ft</span>
+                <?php if (!empty($order['size']) && $order['size'] !== 'N/A' && $order['size'] !== '-'): ?>
+                <span class="spec-pill"><?= htmlspecialchars($order['size']) ?> <?= strpos($order['size'], 'ft') === false ? 'ft' : '' ?></span>
+                <?php endif; ?>
                 <span class="spec-pill"><?= htmlspecialchars($order['color']) ?></span>
               </div>
               <div class="queue-item-time mt-1">
@@ -258,7 +288,12 @@ require_once 'includes/header.php';
 
   // DOM refs
   var customerEl   = document.getElementById('customer_name');
+  var categoryEl   = document.getElementById('category');
+  var brandEl      = document.getElementById('brand');
   var gsmEl        = document.getElementById('gsm');
+  var sizeGroup    = document.getElementById('size-group');
+  var sizeLabel    = document.getElementById('size-label');
+  var sizeSep      = document.getElementById('size-sep');
   var widthEl      = document.getElementById('size_width');
   var heightEl     = document.getElementById('size_height');
   var colorEl      = document.getElementById('color');
@@ -270,14 +305,44 @@ require_once 'includes/header.php';
   var queueEmpty   = document.getElementById('queue-empty-msg');
   var queueBadge   = document.getElementById('queue-badge');
 
+  function updateCategoryUI() {
+    var cat = categoryEl ? categoryEl.value : 'Tarpaulin';
+    if (cat === 'Tarpaulin') {
+      if (sizeGroup) sizeGroup.style.display = 'block';
+      if (sizeLabel) sizeLabel.textContent = 'Size (ft)';
+      if (widthEl) { widthEl.style.display = 'inline-block'; widthEl.placeholder = 'Width'; widthEl.required = true; }
+      if (sizeSep) sizeSep.style.display = 'inline';
+      if (heightEl) { heightEl.style.display = 'inline-block'; heightEl.placeholder = 'Height'; heightEl.required = true; }
+    } else if (cat === 'Tarpaulin Roll') {
+      if (sizeGroup) sizeGroup.style.display = 'block';
+      if (sizeLabel) sizeLabel.textContent = 'Roll Width (ft)';
+      if (widthEl) { widthEl.style.display = 'inline-block'; widthEl.placeholder = 'Roll Width (e.g. 10)'; widthEl.required = true; }
+      if (sizeSep) sizeSep.style.display = 'none';
+      if (heightEl) { heightEl.style.display = 'none'; heightEl.required = false; }
+    } else {
+      if (sizeGroup) sizeGroup.style.display = 'none';
+      if (widthEl) widthEl.required = false;
+      if (heightEl) heightEl.required = false;
+    }
+    updatePreview();
+  }
+
   // Size preview
   function updatePreview() {
-    var w = parseFloat(widthEl.value), h = parseFloat(heightEl.value);
-    preview.textContent = (w > 0 && h > 0) ? w + ' × ' + h + ' ft'
-                        : (w > 0)           ? w + ' × — ft'
-                        : (h > 0)           ? '— × ' + h + ' ft'
-                        : '— × — ft';
+    var cat = categoryEl ? categoryEl.value : 'Tarpaulin';
+    var w = parseFloat(widthEl ? widthEl.value : 0), h = parseFloat(heightEl ? heightEl.value : 0);
+    if (cat === 'Tarpaulin') {
+      preview.textContent = (w > 0 && h > 0) ? w + ' × ' + h + ' ft'
+                          : (w > 0)           ? w + ' × — ft'
+                          : (h > 0)           ? '— × ' + h + ' ft'
+                          : '— × — ft';
+    } else if (cat === 'Tarpaulin Roll') {
+      preview.textContent = (w > 0) ? w + ' ft Roll' : '— ft Roll';
+    } else {
+      preview.textContent = 'N/A (' + cat + ')';
+    }
   }
+  if (categoryEl) categoryEl.addEventListener('change', updateCategoryUI);
   widthEl.addEventListener('input', updatePreview);
   heightEl.addEventListener('input', updatePreview);
 
@@ -299,11 +364,14 @@ require_once 'includes/header.php';
       var li = document.createElement('li');
       li.className = 'queue-item newly-added';
       li.id = 'dq-' + item.id;
+      var sizePill = (item.size && item.size !== 'N/A' && item.size !== '-') ? '<span class="spec-pill">' + item.size + ' ft</span>' : '';
       li.innerHTML = '<div class="queue-item-index">' + (idx + 1) + '</div>' +
         '<div class="queue-item-specs">' +
           '<div>' +
+            '<span class="spec-pill" style="background:#eef2ff;color:var(--primary);font-weight:700;">' + escHtml(item.category) + '</span>' +
+            '<span class="spec-pill" style="background:#ecfdf5;color:#047857;font-weight:700;">' + escHtml(item.brand) + '</span>' +
             '<span class="spec-pill">' + item.gsm + ' GSM</span>' +
-            '<span class="spec-pill">' + item.size + ' ft</span>' +
+            sizePill +
             '<span class="spec-pill">' + escHtml(item.color) + '</span>' +
           '</div>' +
           '<div class="queue-item-time">Qty: <strong>' + item.qty + '</strong> packets</div>' +
@@ -322,6 +390,8 @@ require_once 'includes/header.php';
   // Add to queue
   addBtn.addEventListener('click', function() {
     var customer = customerEl.value.trim();
+    var cat      = categoryEl ? categoryEl.value : 'Tarpaulin';
+    var brand    = brandEl ? brandEl.value : 'Esslene';
     var gsm      = parseInt(gsmEl.value) || 0;
     var w        = parseFloat(widthEl.value) || 0;
     var h        = parseFloat(heightEl.value) || 0;
@@ -330,13 +400,14 @@ require_once 'includes/header.php';
 
     if (!customer) { customerEl.focus(); return alert('Enter the Customer Name first.'); }
     if (gsm <= 0)  { gsmEl.focus();      return alert('Enter a valid GSM.'); }
-    if (w <= 0 || h <= 0) { widthEl.focus(); return alert('Enter valid Width and Height.'); }
+    if (cat === 'Tarpaulin' && (w <= 0 || h <= 0)) { widthEl.focus(); return alert('Enter valid Width and Height.'); }
+    if (cat === 'Tarpaulin Roll' && w <= 0) { widthEl.focus(); return alert('Enter valid Roll Width.'); }
     if (!color)    { colorEl.focus();     return alert('Enter a Color.'); }
     if (qty <= 0)  { qtyEl.focus();      return alert('Quantity must be at least 1.'); }
 
-    var size = w + 'x' + h;
+    var size = (cat === 'Tarpaulin') ? w + 'x' + h : (cat === 'Tarpaulin Roll' ? '' + w : 'N/A');
 
-    queue.push({ id: nextId++, gsm: gsm, size: size, color: color, qty: qty });
+    queue.push({ id: nextId++, category: cat, brand: brand, gsm: gsm, size: size, color: color, qty: qty });
     renderQueue();
 
     // Lock customer name after first item
@@ -348,7 +419,7 @@ require_once 'includes/header.php';
     heightEl.value = '';
     colorEl.value = '';
     qtyEl.value = '1';
-    preview.textContent = '— × — ft';
+    updatePreview();
     gsmEl.focus();
   });
 
@@ -384,10 +455,12 @@ require_once 'includes/header.php';
 
     document.getElementById('confirm-customer').value = customer;
     document.getElementById('confirm-items').value = JSON.stringify(queue.map(function(item) {
-      return { gsm: item.gsm, size: item.size, color: item.color, qty: item.qty };
+      return { category: item.category, brand: item.brand, gsm: item.gsm, size: item.size, color: item.color, qty: item.qty };
     }));
     document.getElementById('confirm-form').submit();
   });
+
+  updateCategoryUI();
 
 })();
 </script>

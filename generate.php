@@ -10,12 +10,22 @@ $added_qr_ids    = [];
 
 // ── FORM SUBMISSION ──────────────────────────────────────────────
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $gsm    = isset($_POST['gsm'])         ? (int)   trim($_POST['gsm'])         : 0;
-    $width  = isset($_POST['size_width'])  ? (float) trim($_POST['size_width'])  : 0;
-    $height = isset($_POST['size_height']) ? (float) trim($_POST['size_height']) : 0;
-    $color  = isset($_POST['color'])       ? trim($_POST['color'])               : '';
-    $qty    = isset($_POST['quantity'])    ? (int)   trim($_POST['quantity'])    : 0;
-    $size   = ($width > 0 && $height > 0) ? $width . 'x' . $height : '';
+    $category = isset($_POST['category'])      ? trim($_POST['category'])            : 'Tarpaulin';
+    $brand    = isset($_POST['brand']) && in_array(trim($_POST['brand']), ['Esslene', 'Essguard'], true) ? trim($_POST['brand']) : 'Esslene';
+    $gsm      = isset($_POST['gsm'])           ? (int)   trim($_POST['gsm'])         : 0;
+    $width    = isset($_POST['size_width'])    ? (float) trim($_POST['size_width'])  : 0;
+    $height   = isset($_POST['size_height'])   ? (float) trim($_POST['size_height']) : 0;
+    $color    = isset($_POST['color'])         ? trim($_POST['color'])               : '';
+    $qty      = isset($_POST['quantity'])      ? (int)   trim($_POST['quantity'])    : 0;
+
+    if ($category === 'Tarpaulin') {
+        $size = ($width > 0 && $height > 0) ? $width . 'x' . $height : '';
+    } elseif ($category === 'Tarpaulin Roll') {
+        $size = ($width > 0) ? (string) $width : '';
+    } else {
+        // Punch or Bike Cover
+        $size = 'N/A';
+    }
 
     // Count current queue
     try {
@@ -27,10 +37,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
     $slots_free = A4_SHEET_CAPACITY - $current_count;
 
-    if ($gsm <= 0) {
+    if (!in_array($category, ['Tarpaulin', 'Tarpaulin Roll', 'Punch', 'Bike Cover'], true)) {
+        $error_message = "Invalid product category selected.";
+    } elseif ($gsm <= 0) {
         $error_message = "GSM must be a positive number.";
-    } elseif ($width <= 0 || $height <= 0) {
-        $error_message = "Please enter a valid Width and Height for the size.";
+    } elseif ($category === 'Tarpaulin' && ($width <= 0 || $height <= 0)) {
+        $error_message = "Please enter a valid Width and Height (in feet) for Tarpaulin.";
+    } elseif ($category === 'Tarpaulin Roll' && $width <= 0) {
+        $error_message = "Please enter a valid Roll Width (in feet) for Tarpaulin Roll.";
     } elseif ($color === '') {
         $error_message = "Color cannot be empty.";
     } elseif ($qty <= 0) {
@@ -42,22 +56,25 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } else {
         try {
             $stmt = $pdo->prepare(
-                "INSERT INTO packets (qr_id, gsm, size, color, status, warehouse_received_at)
-                 VALUES (:qr_id, :gsm, :size, :color, 'warehouse', NOW())"
+                "INSERT INTO packets (qr_id, gsm, size, color, category, brand, status, warehouse_received_at)
+                 VALUES (:qr_id, :gsm, :size, :color, :category, :brand, 'warehouse', NOW())"
             );
             $ts = time();
             for ($i = 0; $i < $qty; $i++) {
                 $qr_id = 'PKT-' . $ts . '-' . ($i + 1) . '-' . rand(100, 999);
                 $stmt->execute([
-                    ':qr_id' => $qr_id,
-                    ':gsm'   => $gsm,
-                    ':size'  => $size,
-                    ':color' => $color,
+                    ':qr_id'    => $qr_id,
+                    ':gsm'      => $gsm,
+                    ':size'     => $size,
+                    ':color'    => $color,
+                    ':category' => $category,
+                    ':brand'    => $brand,
                 ]);
                 $added_qr_ids[] = $qr_id;
             }
             $lbl = $qty === 1 ? 'sticker' : 'stickers';
-            $success_message = "&#x2705; <strong>{$qty} {$lbl}</strong> ({$gsm}&nbsp;GSM &middot; {$size}&nbsp;ft &middot; " . htmlspecialchars($color) . ") added to queue.";
+            $size_disp = ($size !== 'N/A') ? " &middot; {$size}&nbsp;ft" : "";
+            $success_message = "&#x2705; <strong>{$qty} {$lbl}</strong> ({$category} &middot; {$brand} &middot; {$gsm}&nbsp;GSM{$size_disp} &middot; " . htmlspecialchars($color) . ") added to queue.";
         } catch (PDOException $e) {
             $error_message = "Database error: " . htmlspecialchars($e->getMessage());
             $added_qr_ids  = [];
@@ -68,7 +85,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 // ── FETCH QUEUE ───────────────────────────────────────────────────
 try {
     $queue_packets = $pdo->query(
-        "SELECT id, qr_id, gsm, size, color, created_at
+        "SELECT id, qr_id, gsm, size, color, category, brand, created_at
          FROM   packets
          WHERE  status = 'warehouse'
          ORDER  BY created_at DESC
@@ -83,11 +100,13 @@ $queue_count = count($queue_packets);
 $slots_free  = A4_SHEET_CAPACITY - $queue_count;
 
 // Sticky field values on error
-$pv_gsm    = (isset($_POST['gsm'])         && $error_message) ? (int)  $_POST['gsm']                     : '';
-$pv_width  = (isset($_POST['size_width'])  && $error_message) ? htmlspecialchars($_POST['size_width'])    : '';
-$pv_height = (isset($_POST['size_height']) && $error_message) ? htmlspecialchars($_POST['size_height'])   : '';
-$pv_color  = (isset($_POST['color'])       && $error_message) ? htmlspecialchars($_POST['color'])         : '';
-$pv_qty    = (isset($_POST['quantity'])    && $error_message) ? (int)  $_POST['quantity']                 : 1;
+$pv_category = (isset($_POST['category'])    && $error_message) ? htmlspecialchars($_POST['category'])      : 'Tarpaulin';
+$pv_brand    = (isset($_POST['brand'])       && $error_message) ? htmlspecialchars($_POST['brand'])         : 'Esslene';
+$pv_gsm      = (isset($_POST['gsm'])         && $error_message) ? (int)  $_POST['gsm']                      : '';
+$pv_width    = (isset($_POST['size_width'])  && $error_message) ? htmlspecialchars($_POST['size_width'])    : '';
+$pv_height   = (isset($_POST['size_height']) && $error_message) ? htmlspecialchars($_POST['size_height'])   : '';
+$pv_color    = (isset($_POST['color'])       && $error_message) ? htmlspecialchars($_POST['color'])         : '';
+$pv_qty      = (isset($_POST['quantity'])    && $error_message) ? (int)  $_POST['quantity']                 : 1;
 
 // Page config for header
 $page_title = 'QR Generate';
@@ -127,6 +146,26 @@ require_once 'includes/header.php';
         <div class="p-4">
           <form method="POST" action="generate.php" id="generate-form" novalidate>
 
+            <!-- Category -->
+            <div class="mb-3">
+              <label for="category" class="form-label-custom">Product Category</label>
+              <select id="category" name="category" class="input-custom" required>
+                <option value="Tarpaulin" <?= $pv_category === 'Tarpaulin' ? 'selected' : '' ?>>Tarpaulin</option>
+                <option value="Tarpaulin Roll" <?= $pv_category === 'Tarpaulin Roll' ? 'selected' : '' ?>>Tarpaulin Roll</option>
+                <option value="Punch" <?= $pv_category === 'Punch' ? 'selected' : '' ?>>Punch</option>
+                <option value="Bike Cover" <?= $pv_category === 'Bike Cover' ? 'selected' : '' ?>>Bike Cover</option>
+              </select>
+            </div>
+
+            <!-- Brand -->
+            <div class="mb-3">
+              <label for="brand" class="form-label-custom">Brand</label>
+              <select id="brand" name="brand" class="input-custom" required>
+                <option value="Esslene" <?= $pv_brand === 'Esslene' ? 'selected' : '' ?>>Esslene</option>
+                <option value="Essguard" <?= $pv_brand === 'Essguard' ? 'selected' : '' ?>>Essguard</option>
+              </select>
+            </div>
+
             <!-- GSM -->
             <div class="mb-3">
               <label for="gsm" class="form-label-custom">GSM</label>
@@ -135,22 +174,22 @@ require_once 'includes/header.php';
                      value="<?= $pv_gsm ?>" required>
             </div>
 
-            <!-- Size: two boxes -->
-            <div class="mb-3">
-              <label class="form-label-custom">Size (ft)</label>
-              <div class="size-row">
+            <!-- Size: dynamically toggled based on category -->
+            <div class="mb-3" id="size-group">
+              <label class="form-label-custom" id="size-label">Size (ft)</label>
+              <div class="size-row" id="size-row-container">
                 <input type="number" id="size_width" name="size_width"
                        class="input-custom" placeholder="Width"
                        min="0.1" step="0.1"
-                       value="<?= $pv_width ?>" required>
-                <span class="size-sep">&#xD7;</span>
+                       value="<?= $pv_width ?>">
+                <span class="size-sep" id="size-sep">&#xD7;</span>
                 <input type="number" id="size_height" name="size_height"
                        class="input-custom" placeholder="Height"
                        min="0.1" step="0.1"
-                       value="<?= $pv_height ?>" required>
+                       value="<?= $pv_height ?>">
               </div>
               <div class="size-preview-hint">
-                Preview: <strong id="size-preview"><?= ($pv_width && $pv_height) ? $pv_width . ' &times; ' . $pv_height . ' ft' : '&mdash; &times; &mdash; ft' ?></strong>
+                Preview: <strong id="size-preview">&mdash; &times; &mdash; ft</strong>
               </div>
             </div>
 
@@ -234,8 +273,14 @@ require_once 'includes/header.php';
                 </a>
               </div>
               <div>
+                <span class="spec-pill" style="background:#eef2ff;color:var(--primary);font-weight:700;"><?= !empty($pkt['category']) ? htmlspecialchars($pkt['category']) : 'Tarpaulin' ?></span>
+                <?php if (!empty($pkt['brand'])): ?>
+                <span class="spec-pill" style="background:#ecfdf5;color:#047857;font-weight:700;"><?= htmlspecialchars($pkt['brand']) ?></span>
+                <?php endif; ?>
                 <span class="spec-pill"><?= (int)$pkt['gsm'] ?> GSM</span>
-                <span class="spec-pill"><?= htmlspecialchars($pkt['size']) ?> ft</span>
+                <?php if (!empty($pkt['size']) && $pkt['size'] !== 'N/A' && $pkt['size'] !== '-'): ?>
+                <span class="spec-pill"><?= htmlspecialchars($pkt['size']) ?> <?= strpos($pkt['size'], 'ft') === false ? 'ft' : '' ?></span>
+                <?php endif; ?>
                 <span class="spec-pill"><?= htmlspecialchars($pkt['color']) ?></span>
               </div>
             </div>
@@ -267,27 +312,64 @@ require_once 'includes/header.php';
   var FILLED    = <?= $queue_count ?>;
   var FREE      = <?= $slots_free ?>;
 
-  var widthEl   = document.getElementById('size_width');
-  var heightEl  = document.getElementById('size_height');
-  var preview   = document.getElementById('size-preview');
-  var qtyEl     = document.getElementById('quantity');
-  var slotsPill = document.getElementById('slots-pill');
-  var capFill   = document.getElementById('cap-fill');
-  var capLabel  = document.getElementById('cap-label');
-  var capMsg    = document.getElementById('cap-msg');
-  var submitBtn = document.getElementById('btn-add-queue');
+  var categoryEl = document.getElementById('category');
+  var sizeGroup  = document.getElementById('size-group');
+  var sizeLabel  = document.getElementById('size-label');
+  var sizeSep    = document.getElementById('size-sep');
+  var widthEl    = document.getElementById('size_width');
+  var heightEl   = document.getElementById('size_height');
+  var preview    = document.getElementById('size-preview');
+  var qtyEl      = document.getElementById('quantity');
+  var slotsPill  = document.getElementById('slots-pill');
+  var capFill    = document.getElementById('cap-fill');
+  var capLabel   = document.getElementById('cap-label');
+  var capMsg     = document.getElementById('cap-msg');
+  var submitBtn  = document.getElementById('btn-add-queue');
 
 
-  /* Size preview */
-  function updatePreview() {
-    var w = parseFloat(widthEl.value), h = parseFloat(heightEl.value);
-    preview.textContent = (w > 0 && h > 0) ? w + ' × ' + h + ' ft'
-                        : (w > 0)           ? w + ' × — ft'
-                        : (h > 0)           ? '— × ' + h + ' ft'
-                        : '— × — ft';
+  /* Dynamic category field visibility & preview */
+  function updateCategoryUI() {
+    var cat = categoryEl ? categoryEl.value : 'Tarpaulin';
+    if (cat === 'Tarpaulin') {
+      if (sizeGroup) sizeGroup.style.display = 'block';
+      if (sizeLabel) sizeLabel.textContent = 'Size (ft)';
+      if (widthEl) { widthEl.style.display = 'inline-block'; widthEl.placeholder = 'Width'; widthEl.required = true; }
+      if (sizeSep) sizeSep.style.display = 'inline';
+      if (heightEl) { heightEl.style.display = 'inline-block'; heightEl.placeholder = 'Height'; heightEl.required = true; }
+    } else if (cat === 'Tarpaulin Roll') {
+      if (sizeGroup) sizeGroup.style.display = 'block';
+      if (sizeLabel) sizeLabel.textContent = 'Roll Width (ft)';
+      if (widthEl) { widthEl.style.display = 'inline-block'; widthEl.placeholder = 'Roll Width (e.g. 10)'; widthEl.required = true; }
+      if (sizeSep) sizeSep.style.display = 'none';
+      if (heightEl) { heightEl.style.display = 'none'; heightEl.required = false; }
+    } else {
+      // Punch or Bike Cover
+      if (sizeGroup) sizeGroup.style.display = 'none';
+      if (widthEl) widthEl.required = false;
+      if (heightEl) heightEl.required = false;
+    }
+    updatePreview();
   }
-  widthEl.addEventListener('input', updatePreview);
-  heightEl.addEventListener('input', updatePreview);
+
+  function updatePreview() {
+    var cat = categoryEl ? categoryEl.value : 'Tarpaulin';
+    var w = parseFloat(widthEl ? widthEl.value : 0), h = parseFloat(heightEl ? heightEl.value : 0);
+    if (cat === 'Tarpaulin') {
+      preview.textContent = (w > 0 && h > 0) ? w + ' × ' + h + ' ft'
+                          : (w > 0)           ? w + ' × — ft'
+                          : (h > 0)           ? '— × ' + h + ' ft'
+                          : '— × — ft';
+    } else if (cat === 'Tarpaulin Roll') {
+      preview.textContent = (w > 0) ? w + ' ft Roll' : '— ft Roll';
+    } else {
+      preview.textContent = 'N/A (' + cat + ')';
+    }
+  }
+
+  if (categoryEl) categoryEl.addEventListener('change', updateCategoryUI);
+  if (widthEl) widthEl.addEventListener('input', updatePreview);
+  if (heightEl) heightEl.addEventListener('input', updatePreview);
+  updateCategoryUI();
 
   /* Capacity bar & qty validation */
   function updateCapacity() {
