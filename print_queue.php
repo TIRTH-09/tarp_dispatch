@@ -25,7 +25,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
 // ── Fetch all unprinted production packets ──────────────────────────
 try {
     $packets = $pdo->query(
-        "SELECT id, qr_id, gsm, size, color, category, created_at
+        "SELECT id, qr_id, gsm, size, color, category, brand, created_at
          FROM   packets
          WHERE  status = 'production' AND printed_at IS NULL
          ORDER  BY created_at ASC"   // ASC: oldest first → sheet order is chronological
