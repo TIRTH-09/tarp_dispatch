@@ -91,11 +91,16 @@ require_once 'includes/header.php';
                 Order #<?= (int)$pkt['order_id'] ?> — <strong><?= htmlspecialchars($pkt['customer_name']) ?></strong>
               </div>
               <?php endif; ?>
+              <?php if (!empty($pkt['warehouse_received_at'])): ?>
+              <div style="font-size: 0.75rem; color: var(--gray-600); margin-top: 2px;">
+                Received in WH: <?= date('d M, H:i', strtotime($pkt['warehouse_received_at'])) ?> <?= !empty($pkt['warehouse_operator']) ? 'by ' . htmlspecialchars($pkt['warehouse_operator']) : '' ?>
+              </div>
+              <?php endif; ?>
             </div>
             <div class="text-end ms-3">
               <span class="badge bg-success">Dispatched</span>
               <div class="queue-item-time mt-1">
-                <?= $pkt['dispatched_at'] ? date('d M, H:i', strtotime($pkt['dispatched_at'])) : date('d M, H:i', strtotime($pkt['created_at'])) ?>
+                Dispatched: <?= $pkt['dispatched_at'] ? date('d M, H:i', strtotime($pkt['dispatched_at'])) : date('d M, H:i', strtotime($pkt['created_at'])) ?>
               </div>
             </div>
           </li>

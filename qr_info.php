@@ -147,14 +147,19 @@ require_once 'includes/header.php';
             <dt class="col-5 text-muted">Created Date:</dt>
             <dd class="col-7 m-0"><?= date('d M Y, h:i A', strtotime($packet['created_at'])) ?></dd>
 
-            <?php if (!empty($packet['warehouse_received_at'])): ?>
-            <dt class="col-5 text-muted">Received In WH:</dt>
-            <dd class="col-7 m-0"><?= date('d M Y, h:i A', strtotime($packet['warehouse_received_at'])) ?></dd>
-            <?php endif; ?>
-
             <?php if (!empty($packet['printed_at'])): ?>
             <dt class="col-5 text-muted">Printed Date:</dt>
             <dd class="col-7 m-0"><?= date('d M Y, h:i A', strtotime($packet['printed_at'])) ?></dd>
+            <?php endif; ?>
+
+            <?php if (!empty($packet['warehouse_received_at'])): ?>
+            <dt class="col-5 text-muted">Received In WH:</dt>
+            <dd class="col-7 m-0">
+              <?= date('d M Y, h:i A', strtotime($packet['warehouse_received_at'])) ?>
+              <?php if (!empty($packet['warehouse_operator'])): ?>
+              <div style="font-size:0.8rem; color:var(--gray-600);">Receiver: <strong><?= htmlspecialchars($packet['warehouse_operator']) ?></strong></div>
+              <?php endif; ?>
+            </dd>
             <?php endif; ?>
 
             <dt class="col-5 text-muted">Dispatch Status:</dt>
@@ -163,12 +168,12 @@ require_once 'includes/header.php';
                 <div class="text-success fw-bold">&#x2705; Dispatched</div>
                 <?php if (!empty($packet['customer_name'])): ?>
                   <div style="font-size:0.85rem;" class="mt-1">
-                    Order #<?= (int)$packet['order_num'] ?> — <strong><?= htmlspecialchars($packet['customer_name']) ?></strong>
+                    Customer: <strong><?= htmlspecialchars($packet['customer_name']) ?></strong> (Order #<?= (int)$packet['order_num'] ?>)
                   </div>
                 <?php endif; ?>
                 <?php if (!empty($packet['dispatched_at'])): ?>
                   <div style="font-size:0.8rem; color:var(--gray-500);">
-                    <?= date('d M Y, h:i A', strtotime($packet['dispatched_at'])) ?>
+                    Dispatched on <?= date('d M Y, h:i A', strtotime($packet['dispatched_at'])) ?>
                   </div>
                 <?php endif; ?>
               <?php else: ?>

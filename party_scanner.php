@@ -35,6 +35,34 @@ try {
             'scanned_qty'  => $order['scanned_qty']
         ]];
     }
+
+    $dispatch_locked = false;
+    foreach ($items as &$item) {
+        $i_cat   = isset($item['category']) && $item['category'] ? trim($item['category']) : 'Tarpaulin';
+        $i_brand = isset($item['brand']) && $item['brand']       ? trim($item['brand'])    : 'Esslene';
+        $i_gsm   = (int)$item['gsm'];
+        $i_size  = trim($item['size']);
+        $i_color = trim($item['color']);
+
+        if (in_array($i_cat, ['Punch', 'Bike Cover', 'Puncho / Bike Cover'])) {
+            $stmtWh = $pdo->prepare("SELECT COUNT(*) FROM packets WHERE status = 'warehouse' AND COALESCE(category,'Tarpaulin') = ? AND COALESCE(brand,'Esslene') = ? AND gsm = ? AND color = ?");
+            $stmtWh->execute([$i_cat, $i_brand, $i_gsm, $i_color]);
+        } else {
+            $stmtWh = $pdo->prepare("SELECT COUNT(*) FROM packets WHERE status = 'warehouse' AND COALESCE(category,'Tarpaulin') = ? AND COALESCE(brand,'Esslene') = ? AND gsm = ? AND size = ? AND color = ?");
+            $stmtWh->execute([$i_cat, $i_brand, $i_gsm, $i_size, $i_color]);
+        }
+        $avail = (int)$stmtWh->fetchColumn();
+        $needed = max(0, (int)$item['required_qty'] - (int)$item['scanned_qty']);
+        $remaining = max(0, $needed - $avail);
+
+        $item['available_wh'] = $avail;
+        $item['remaining_to_receive'] = $remaining;
+
+        if ($remaining > 0 && $order['status'] !== 'completed') {
+            $dispatch_locked = true;
+        }
+    }
+    unset($item);
 } catch (PDOException $e) {
     die("Database error: " . htmlspecialchars($e->getMessage()));
 }
@@ -237,6 +265,21 @@ require_once 'includes/header.php';
     </div>
   </div>
 
+  <?php if ($dispatch_locked && $order['status'] !== 'completed'): ?>
+  <div class="alert alert-danger d-flex justify-content-between align-items-center mb-4 p-3 border-2" style="background:#fef2f2; border-color:#f87171; border-radius:var(--radius-md);">
+    <div>
+      <h4 style="font-size:1.1rem; font-weight:800; color:#991b1b; margin:0 0 0.25rem 0;">&#x1F512; DISPATCH LOCKED &mdash; Insufficient Warehouse Stock</h4>
+      <p style="margin:0; font-size:0.9rem; color:#7f1d1d;">
+        One or more product specifications in this Party Order have not been fully received into the Warehouse from Production yet.<br>
+        Continuous scanning is disabled until all products reach sufficient inventory.
+      </p>
+    </div>
+    <div>
+      <button type="button" class="btn btn-danger fw-bold px-3 py-2" onclick="location.reload();">&#x1F504; Recheck Stock</button>
+    </div>
+  </div>
+  <?php endif; ?>
+
   <div class="row g-4 align-items-start">
     
     <!-- LEFT COLUMN: Continuous Scanner -->
@@ -244,14 +287,18 @@ require_once 'includes/header.php';
       <div class="scanner-box">
         <div style="font-weight: 700; color: var(--gray-800); margin-bottom: 0.75rem; display: flex; justify-content: space-between; align-items: center;">
           <span>&#x1F4F7; Live Continuous Scanner</span>
+          <?php if ($dispatch_locked && $order['status'] !== 'completed'): ?>
+          <span class="badge bg-danger" style="font-size:0.75rem;">🔒 Locked</span>
+          <?php else: ?>
           <span class="badge bg-success" style="font-size:0.75rem;">Continuous Mode On</span>
+          <?php endif; ?>
         </div>
         
         <div id="reader"></div>
         
         <div class="manual-input-box">
-          <input type="text" id="manual_qr" class="input-custom flex-grow-1" placeholder="Type QR ID (e.g. PKT-...)" autocomplete="off">
-          <button type="button" class="btn-primary-custom m-0" id="btn-manual-submit" style="white-space: nowrap;">Scan</button>
+          <input type="text" id="manual_qr" class="input-custom flex-grow-1" placeholder="Type QR ID (e.g. PKT-...)" autocomplete="off" <?= ($dispatch_locked && $order['status'] !== 'completed') ? 'disabled' : '' ?>>
+          <button type="button" class="btn-primary-custom m-0" id="btn-manual-submit" style="white-space: nowrap;" <?= ($dispatch_locked && $order['status'] !== 'completed') ? 'disabled' : '' ?>>Scan</button>
         </div>
       </div>
 
@@ -264,7 +311,7 @@ require_once 'includes/header.php';
     <div class="col-lg-7">
       <div class="items-progress-card">
         <div class="items-progress-header">
-          <span>&#x1F4CB; Dispatch Line Items Progress</span>
+          <span>&#x1F4CB; Dispatch Line Items Progress &amp; Stock</span>
           <span id="header-items-count"><?= count($items) ?> Item(s)</span>
         </div>
         
@@ -274,6 +321,8 @@ require_once 'includes/header.php';
             $scan = (int)$item['scanned_qty'];
             $pct = $req > 0 ? min(100, round(($scan / $req) * 100)) : 100;
             $isDone = ($scan >= $req);
+            $avail = isset($item['available_wh']) ? (int)$item['available_wh'] : 0;
+            $rem = isset($item['remaining_to_receive']) ? (int)$item['remaining_to_receive'] : max(0, ($req - $scan) - $avail);
           ?>
           <div class="item-row <?= $isDone ? 'is-completed' : '' ?>" id="item-row-<?= $item['id'] ?>">
             <div class="item-spec-info">
@@ -281,6 +330,10 @@ require_once 'includes/header.php';
                 <span><?= (int)$item['gsm'] ?> GSM &middot; <?= htmlspecialchars($item['size']) ?> <?= strpos($item['size'], 'ft') === false && $item['size'] !== 'N/A' && $item['size'] !== '-' ? 'ft' : '' ?></span>
                 <?php if ($isDone): ?>
                 <span class="badge bg-success ms-1">&#x2714; Fulfilled</span>
+                <?php elseif ($rem > 0): ?>
+                <span class="badge bg-danger ms-1" id="badge-lock-<?= $item['id'] ?>">&#x1F512; Waiting Production</span>
+                <?php else: ?>
+                <span class="badge bg-info text-dark ms-1" id="badge-ready-<?= $item['id'] ?>">&#x2705; Ready to Scan</span>
                 <?php endif; ?>
               </div>
               <div class="item-spec-badges">
@@ -291,6 +344,9 @@ require_once 'includes/header.php';
                 <span class="spec-pill" style="background:#ecfdf5;color:#047857;font-weight:700;"><?= htmlspecialchars($item['brand']) ?></span>
                 <?php endif; ?>
                 <span class="spec-pill" style="background:var(--gray-200);color:var(--gray-800);"><?= htmlspecialchars($item['color']) ?></span>
+              </div>
+              <div style="font-size:0.8rem; margin-top:6px; color:var(--gray-700);">
+                Required: <strong><?= $req ?></strong> | Available in WH: <strong id="wh-avail-<?= $item['id'] ?>" style="color:#059669;"><?= $avail ?></strong> | Remaining to Receive: <strong id="wh-rem-<?= $item['id'] ?>" style="color:<?= $rem > 0 ? '#dc2626' : '#059669' ?>;"><?= $rem ?></strong>
               </div>
             </div>
             <div class="item-qty-info">
@@ -321,6 +377,7 @@ require_once 'includes/header.php';
 <script>
 document.addEventListener('DOMContentLoaded', function() {
     const orderId = <?= $order_id ?>;
+    const isDispatchLocked = <?= ($dispatch_locked && $order['status'] !== 'completed') ? 'true' : 'false' ?>;
     let isProcessing = false;
     let lastScannedQr = '';
     let lastScannedTime = 0;
@@ -353,10 +410,13 @@ document.addEventListener('DOMContentLoaded', function() {
     function updateItemsGrid(items, matchedItemId) {
         if (!Array.isArray(items)) return;
         
+        let anyLocked = false;
         items.forEach(item => {
             const rowEl = document.getElementById('item-row-' + item.id);
             const qtyTextEl = document.getElementById('qty-text-' + item.id);
             const progressBarEl = document.getElementById('progress-bar-' + item.id);
+            const availEl = document.getElementById('wh-avail-' + item.id);
+            const remEl = document.getElementById('wh-rem-' + item.id);
             
             if (!rowEl || !qtyTextEl || !progressBarEl) return;
             
@@ -364,16 +424,25 @@ document.addEventListener('DOMContentLoaded', function() {
             const scan = parseInt(item.scanned_qty) || 0;
             const pct = req > 0 ? Math.min(100, Math.round((scan / req) * 100)) : 100;
             const isDone = (scan >= req);
+            const avail = item.available_wh !== undefined ? parseInt(item.available_wh) : 0;
+            const rem = item.remaining_to_receive !== undefined ? parseInt(item.remaining_to_receive) : Math.max(0, (req - scan) - avail);
             
+            if (rem > 0) anyLocked = true;
+
             qtyTextEl.innerHTML = `${scan} / ${req} ${isDone ? '✔' : ''}`;
             qtyTextEl.className = `qty-display ${isDone ? 'done' : ''}`;
             
             progressBarEl.style.width = pct + '%';
             progressBarEl.className = `progress-fill ${isDone ? 'done' : ''}`;
             
+            if (availEl) availEl.textContent = avail;
+            if (remEl) {
+                remEl.textContent = rem;
+                remEl.style.color = rem > 0 ? '#dc2626' : '#059669';
+            }
+
             if (isDone) {
                 rowEl.classList.add('is-completed');
-                // check if fulfilled badge exists, if not add it
                 const titleEl = rowEl.querySelector('.item-spec-title');
                 if (titleEl && !titleEl.querySelector('.badge.bg-success')) {
                     const badge = document.createElement('span');
@@ -392,15 +461,21 @@ document.addEventListener('DOMContentLoaded', function() {
                 rowEl.classList.add('recently-updated');
             }
         });
+
+        // If items unlocked during live check, reload to unlock scanner
+        if (!anyLocked && isDispatchLocked) {
+            location.reload();
+        }
     }
 
     function processQRCode(qrText) {
+        if (isDispatchLocked) {
+            alert('Dispatch Locked: Insufficient warehouse stock to fulfill this order.');
+            return;
+        }
         qrText = qrText.trim();
         if (!qrText) return;
 
-        // Requirement 5 & 10: Continuous scanning without stopping.
-        // Prevent double-sending identical QR within 1.5 seconds if camera scans duplicate frame,
-        // but immediately allow next packet!
         const now = Date.now();
         if (isProcessing) return;
         if (qrText === lastScannedQr && (now - lastScannedTime) < 1500) {
@@ -425,7 +500,6 @@ document.addEventListener('DOMContentLoaded', function() {
                 playSound('success');
                 manualInput.value = ''; // clear manual input
                 
-                // Update live items progress table
                 if (data.items) {
                     updateItemsGrid(data.items, data.matched_item_id);
                 }
@@ -448,7 +522,6 @@ document.addEventListener('DOMContentLoaded', function() {
             showBanner('error', 'Network error occurred during scan verification.');
         })
         .finally(() => {
-            // Immediately release lock so continuous camera feed can scan the next packet!
             isProcessing = false;
         });
     }
@@ -460,6 +533,13 @@ document.addEventListener('DOMContentLoaded', function() {
     // Initialize Html5QrcodeScanner asynchronously
     let initAttempts = 0;
     function tryInitScanner() {
+        if (isDispatchLocked) {
+            const readerEl = document.getElementById('reader');
+            if (readerEl) {
+                readerEl.innerHTML = '<div style="padding: 3rem 1.5rem; text-align: center; color: #dc2626; font-weight: 700; font-size: 1.1rem; background: #fef2f2; border: 2px dashed #f87171;">&#x1F512; Camera Scanner Disabled Due To Dispatch Lock<br><small style="color:#7f1d1d; font-weight:normal; font-size:0.9rem; display:block; margin-top:8px;">Receive the missing packets in Warehouse Receiving first, then click Recheck Stock.</small></div>';
+            }
+            return;
+        }
         if (typeof Html5QrcodeScanner !== 'undefined') {
             html5QrcodeScanner = new Html5QrcodeScanner(
                 "reader",

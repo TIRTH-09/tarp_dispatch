@@ -46,6 +46,39 @@ try {
         exit;
     }
 
+    // 1.5. Dispatch Lock check: verify all order line items have sufficient warehouse stock
+    $stmtCheckItems = $pdo->prepare("SELECT * FROM dispatch_items WHERE order_id = ?");
+    $stmtCheckItems->execute([$order_id]);
+    $check_items = $stmtCheckItems->fetchAll(PDO::FETCH_ASSOC);
+
+    foreach ($check_items as $chk) {
+        $chk_cat   = isset($chk['category']) && $chk['category'] ? trim($chk['category']) : 'Tarpaulin';
+        $chk_brand = isset($chk['brand']) && $chk['brand']       ? trim($chk['brand'])    : 'Esslene';
+        $chk_gsm   = (int)$chk['gsm'];
+        $chk_size  = trim($chk['size']);
+        $chk_color = trim($chk['color']);
+
+        if (in_array($chk_cat, ['Punch', 'Bike Cover', 'Puncho / Bike Cover'])) {
+            $stmtAvail = $pdo->prepare("SELECT COUNT(*) FROM packets WHERE status = 'warehouse' AND COALESCE(category,'Tarpaulin') = ? AND COALESCE(brand,'Esslene') = ? AND gsm = ? AND color = ?");
+            $stmtAvail->execute([$chk_cat, $chk_brand, $chk_gsm, $chk_color]);
+        } else {
+            $stmtAvail = $pdo->prepare("SELECT COUNT(*) FROM packets WHERE status = 'warehouse' AND COALESCE(category,'Tarpaulin') = ? AND COALESCE(brand,'Esslene') = ? AND gsm = ? AND size = ? AND color = ?");
+            $stmtAvail->execute([$chk_cat, $chk_brand, $chk_gsm, $chk_size, $chk_color]);
+        }
+        $avail = (int)$stmtAvail->fetchColumn();
+        $needed = max(0, (int)$chk['required_qty'] - (int)$chk['scanned_qty']);
+        if ($avail < $needed) {
+            $short = $needed - $avail;
+            $pdo->rollBack();
+            $specStr = "{$chk_cat} | {$chk_brand} | {$chk_gsm} GSM | {$chk_size} ft | {$chk_color}";
+            echo json_encode([
+                'success' => false,
+                'message' => "🔒 Dispatch Locked! Order #{$order_id} has insufficient warehouse inventory for [{$specStr}]. Required: {$needed}, Available in Warehouse: {$avail}. Waiting for {$short} more packets from Production."
+            ]);
+            exit;
+        }
+    }
+
     // 2. Lock and check the packet
     $stmtPkt = $pdo->prepare("SELECT * FROM packets WHERE qr_id = ? FOR UPDATE");
     $stmtPkt->execute([$qr_id]);
@@ -189,6 +222,27 @@ try {
     $stmtItemsFresh = $pdo->prepare("SELECT * FROM dispatch_items WHERE order_id = ? ORDER BY id ASC");
     $stmtItemsFresh->execute([$order_id]);
     $fresh_items = $stmtItemsFresh->fetchAll(PDO::FETCH_ASSOC);
+
+    foreach ($fresh_items as &$f_item) {
+        $f_cat   = isset($f_item['category']) && $f_item['category'] ? trim($f_item['category']) : 'Tarpaulin';
+        $f_brand = isset($f_item['brand']) && $f_item['brand']       ? trim($f_item['brand'])    : 'Esslene';
+        $f_gsm   = (int)$f_item['gsm'];
+        $f_size  = trim($f_item['size']);
+        $f_color = trim($f_item['color']);
+
+        if (in_array($f_cat, ['Punch', 'Bike Cover', 'Puncho / Bike Cover'])) {
+            $stmtAvail = $pdo->prepare("SELECT COUNT(*) FROM packets WHERE status = 'warehouse' AND COALESCE(category,'Tarpaulin') = ? AND COALESCE(brand,'Esslene') = ? AND gsm = ? AND color = ?");
+            $stmtAvail->execute([$f_cat, $f_brand, $f_gsm, $f_color]);
+        } else {
+            $stmtAvail = $pdo->prepare("SELECT COUNT(*) FROM packets WHERE status = 'warehouse' AND COALESCE(category,'Tarpaulin') = ? AND COALESCE(brand,'Esslene') = ? AND gsm = ? AND size = ? AND color = ?");
+            $stmtAvail->execute([$f_cat, $f_brand, $f_gsm, $f_size, $f_color]);
+        }
+        $avail = (int)$stmtAvail->fetchColumn();
+        $needed = max(0, (int)$f_item['required_qty'] - (int)$f_item['scanned_qty']);
+        $f_item['available_wh'] = $avail;
+        $f_item['remaining_to_receive'] = max(0, $needed - $avail);
+    }
+    unset($f_item);
 
     $pdo->commit();
 
