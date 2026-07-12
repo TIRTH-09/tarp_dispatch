@@ -42,8 +42,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } else {
         try {
             $stmt = $pdo->prepare(
-                "INSERT INTO packets (qr_id, gsm, size, color, status)
-                 VALUES (:qr_id, :gsm, :size, :color, 'warehouse')"
+                "INSERT INTO packets (qr_id, gsm, size, color, status, warehouse_received_at)
+                 VALUES (:qr_id, :gsm, :size, :color, 'warehouse', NOW())"
             );
             $ts = time();
             for ($i = 0; $i < $qty; $i++) {

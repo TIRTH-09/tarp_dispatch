@@ -199,8 +199,10 @@ require_once 'includes/header.php';
             <div class="queue-item-specs" style="flex:1;">
               <div style="font-weight:700; color:var(--primary); margin-bottom: 4px;">
                 #<?= $order['id'] ?> — <?= htmlspecialchars($order['customer_name']) ?>
-                <?php if ($order['status'] === 'completed'): ?>
+                <?php if ($order['status'] === 'completed' || $order['scanned_qty'] >= $order['target_qty']): ?>
                   <span class="badge bg-success ms-2">Completed</span>
+                <?php elseif ($order['status'] === 'in_progress' || $order['scanned_qty'] > 0): ?>
+                  <span class="badge bg-info text-dark ms-2">In Progress</span>
                 <?php else: ?>
                   <span class="badge bg-warning text-dark ms-2">Pending</span>
                 <?php endif; ?>
@@ -220,7 +222,7 @@ require_once 'includes/header.php';
                 <?= $order['scanned_qty'] ?> / <?= $order['target_qty'] ?>
               </div>
               <div class="size-preview-hint">Scanned</div>
-              <?php if ($order['status'] === 'pending'): ?>
+              <?php if ($order['status'] !== 'completed' && $order['scanned_qty'] < $order['target_qty']): ?>
                 <a href="scanner.php?order_id=<?= $order['id'] ?>" class="btn-primary-custom mt-2" style="padding: 0.3rem 0.75rem; font-size:0.75rem; display:inline-block;">
                   Scan to Fulfill
                 </a>

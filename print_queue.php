@@ -9,24 +9,12 @@
  */
 require_once 'config/db.php';
 
-// ── Schema migration: ensure 'printed' exists in the status ENUM ────
-// This ALTER TABLE is idempotent — MySQL ignores it if already applied.
-try {
-    $pdo->exec(
-        "ALTER TABLE packets
-         MODIFY COLUMN status ENUM('warehouse','printed','dispatched')
-         NOT NULL DEFAULT 'warehouse'"
-    );
-} catch (PDOException $e) {
-    // Already updated or DB user lacks ALTER privilege — safe to ignore
-}
-
 // ── Handle "Mark as Printed" POST action ────────────────────────────
 $mark_success = false;
 $mark_count   = 0;
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'mark_printed') {
     try {
-        $upd = $pdo->exec("UPDATE packets SET status = 'printed' WHERE status = 'warehouse'");
+        $upd = $pdo->exec("UPDATE packets SET status = 'printed', printed_at = NOW() WHERE status = 'warehouse'");
         $mark_count   = (int) $upd;
         $mark_success = true;
     } catch (PDOException $e) {

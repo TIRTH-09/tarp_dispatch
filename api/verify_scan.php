@@ -62,11 +62,11 @@ try {
     // 4. Update Packet and Order within a transaction
     $pdo->beginTransaction();
 
-    $updPacket = $pdo->prepare("UPDATE packets SET status = 'dispatched', dispatch_order_id = ? WHERE id = ?");
+    $updPacket = $pdo->prepare("UPDATE packets SET status = 'dispatched', dispatch_order_id = ?, dispatched_at = NOW() WHERE id = ?");
     $updPacket->execute([$order['id'], $packet['id']]);
 
     $newScannedQty = $order['scanned_qty'] + 1;
-    $newStatus = ($newScannedQty >= $order['target_qty']) ? 'completed' : 'pending';
+    $newStatus = ($newScannedQty >= $order['target_qty']) ? 'completed' : (($newScannedQty > 0) ? 'in_progress' : 'pending');
 
     $updOrder = $pdo->prepare("UPDATE dispatch_orders SET scanned_qty = ?, status = ? WHERE id = ?");
     $updOrder->execute([$newScannedQty, $newStatus, $order['id']]);
