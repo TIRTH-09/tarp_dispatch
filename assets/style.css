@@ -750,3 +750,48 @@ a { color: inherit; text-decoration: none; }
 .theme-toggle:hover  { transform: scale(1.12); box-shadow: 0 5px 18px rgba(0,0,0,0.35); }
 .theme-toggle:active { transform: scale(0.96); }
 [data-theme="dark"] .theme-toggle { background: #fbbf24; color: #1c1507; }
+
+/* ══════════════════════════════════════════════════════════════
+   19. SHARED STYLES — Activity Modals / History / WH Inventory
+   Added for feature: clickable dashboard cards, party history,
+   and warehouse inventory module.
+══════════════════════════════════════════════════════════════ */
+
+/* ── Spec pill (used across pages) ──────────────── */
+.spec-pill {
+  display: inline-block;
+  background: var(--primary-faint);
+  color: var(--primary-dark);
+  font-size: 0.68rem;
+  font-weight: 600;
+  padding: 0.12rem 0.45rem;
+  border-radius: 5px;
+  margin-right: 0.2rem;
+  margin-top: 0.2rem;
+}
+
+/* ── Modal scrollbar styling ─────────────────────── */
+.activity-modal .modal-body::-webkit-scrollbar { width: 6px; }
+.activity-modal .modal-body::-webkit-scrollbar-track { background: var(--gray-50); }
+.activity-modal .modal-body::-webkit-scrollbar-thumb { background: var(--gray-300); border-radius: 3px; }
+
+/* ── Shared page containers ──────────────────────── */
+.wh-container,
+.history-container { max-width: 1100px; }
+
+/* ── WH Inventory: filter/select dark mode extras ── */
+[data-theme="dark"] .wh-filter-group select option { background: var(--gray-200); }
+[data-theme="dark"] .wh-active-filter a            { color: var(--primary-light); }
+
+/* ── History: spec-pill dark mode ──────────────── */
+[data-theme="dark"] .spec-pill { background: var(--gray-300); color: var(--primary-light); }
+
+/* ── Responsive tweaks ───────────────────────────── */
+@media (max-width: 640px) {
+  .wh-filter-grid { grid-template-columns: 1fr 1fr; }
+  .wh-filter-grid > *:first-child { grid-column: span 2; }
+  .wh-sort-bar { gap: 0.3rem; }
+  .wh-sort-btn { padding: 0.22rem 0.45rem; font-size: 0.7rem; }
+  .party-header { flex-wrap: wrap; }
+  .party-stats  { flex-wrap: wrap; gap: 0.4rem; }
+}
