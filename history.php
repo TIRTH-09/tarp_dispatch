@@ -68,8 +68,10 @@ require_once 'includes/header.php';
           <li class="queue-item">
             <div class="queue-item-index" style="background: var(--success); color: #fff;"><?= $idx + 1 ?></div>
             <div class="queue-item-specs" style="flex:1;">
-              <div style="font-weight:700; color:var(--gray-900);">
-                <?= htmlspecialchars($pkt['qr_id']) ?>
+              <div style="font-weight:700; color:var(--primary);">
+                <a href="qr_info.php?qr_id=<?= urlencode($pkt['qr_id']) ?>" title="Inspect Packet Details" class="text-decoration-none">
+                  <?= htmlspecialchars($pkt['qr_id']) ?> &#x2197;
+                </a>
               </div>
               <div class="mt-1">
                 <span class="spec-pill"><?= (int)$pkt['gsm'] ?> GSM</span>

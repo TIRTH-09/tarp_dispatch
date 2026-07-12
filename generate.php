@@ -228,7 +228,11 @@ require_once 'includes/header.php';
             <div class="queue-item-index"><?= $idx + 1 ?></div>
             <div class="status-dot" title="In Warehouse"></div>
             <div class="queue-item-specs">
-              <div class="queue-item-qr"><?= htmlspecialchars($pkt['qr_id']) ?></div>
+              <div class="queue-item-qr">
+                <a href="qr_info.php?qr_id=<?= urlencode($pkt['qr_id']) ?>" title="Inspect Packet Details" class="text-decoration-none" style="color: inherit;">
+                  <?= htmlspecialchars($pkt['qr_id']) ?> &#x2197;
+                </a>
+              </div>
               <div>
                 <span class="spec-pill"><?= (int)$pkt['gsm'] ?> GSM</span>
                 <span class="spec-pill"><?= htmlspecialchars($pkt['size']) ?> ft</span>

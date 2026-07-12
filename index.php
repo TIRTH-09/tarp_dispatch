@@ -30,11 +30,11 @@ require_once 'includes/header.php';
 <div class="dashboard-wrap">
   <p class="dashboard-heading">Select a module to get started</p>
 
-  <div class="container" style="max-width: 700px;">
-    <div class="row g-3">
+  <div class="container" style="max-width: 800px;">
+    <div class="row g-3 justify-content-center">
 
       <!-- QR Generate -->
-      <div class="col-6 col-md-3">
+      <div class="col-6 col-md-4">
         <a href="generate.php" class="dashboard-card">
           <span class="card-icon">⬛</span>
           <div class="card-title">QR Generate</div>
@@ -42,8 +42,17 @@ require_once 'includes/header.php';
         </a>
       </div>
 
+      <!-- QR Lookup -->
+      <div class="col-6 col-md-4">
+        <a href="qr_info.php" class="dashboard-card">
+          <span class="card-icon">🔍</span>
+          <div class="card-title">QR Lookup</div>
+          <div class="card-subtitle">Inspect packet info</div>
+        </a>
+      </div>
+
       <!-- Dispatch Order -->
-      <div class="col-6 col-md-3">
+      <div class="col-6 col-md-4">
         <a href="dispatch_order.php" class="dashboard-card">
           <span class="card-icon">📋</span>
           <div class="card-title">Dispatch Order</div>
@@ -52,7 +61,7 @@ require_once 'includes/header.php';
       </div>
 
       <!-- Dispatch History -->
-      <div class="col-6 col-md-3">
+      <div class="col-6 col-md-4">
         <a href="history.php" class="dashboard-card">
           <span class="card-icon">🗂</span>
           <div class="card-title">History</div>
@@ -61,7 +70,7 @@ require_once 'includes/header.php';
       </div>
 
       <!-- Reports -->
-      <div class="col-6 col-md-3">
+      <div class="col-6 col-md-4">
         <a href="reports.php" class="dashboard-card">
           <span class="card-icon">📊</span>
           <div class="card-title">Reports</div>
